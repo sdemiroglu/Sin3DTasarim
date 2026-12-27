@@ -1,0 +1,130 @@
+[
+  {
+    "id": "microzey-pla-pro-basic",
+    "kind": "PLA",
+    "label": "microZEY PLA Pro Basic",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/microzey-pla-pro-basic",
+    "code": "cmua69ts4005u4y263qfnivtt"
+  },
+  {
+    "id": "esun-pla-basic",
+    "kind": "PLA",
+    "label": "eSUN PLA Basic",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/esun-pla-basic",
+    "code": "cmua4brks00674yasr6s0trjc"
+  },
+  {
+    "id": "sunlu-pla",
+    "kind": "PLA",
+    "label": "Sunlu PLA",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/sunlu-pla",
+    "code": "cmua64yq400w94yg3zz8rlosf"
+  },
+  {
+    "id": "iplus",
+    "kind": "PLA+",
+    "label": "PLA+ 500 Siyah",
+    "store": "İstanbul Filament",
+    "url": "https://www.istanbulfilament.com/pla-500mms-ten-rengi1kg-1885",
+    "code": "Q4NOOSSUQ5"
+  },
+  {
+    "id": "filamix-pla-plus",
+    "kind": "PLA+",
+    "label": "Filamix PLA+",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/filamix-pla-plus",
+    "code": "cmu9yrl3j00be4y8guajp6a9b"
+  },
+  {
+    "id": "microzey-hs-petg",
+    "kind": "PETG",
+    "label": "microZEY HS PETG",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/microzey-hs-petg",
+    "code": "cmua69oyk000w4y26yidba346"
+  },
+  {
+    "id": "sunlu-petg",
+    "kind": "PETG",
+    "label": "Sunlu PETG",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/sunlu-petg",
+    "code": "cmua657kr015d4yg3pjj9e3cm"
+  },
+  {
+    "id": "filamix-hyper-petg",
+    "kind": "PETG",
+    "label": "Filamix Hyper PETG",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/filamix-hyper-petg",
+    "code": "cmu9yryda00m84y8geixihnk9"
+  },
+  {
+    "id": "iabs",
+    "kind": "ABS",
+    "label": "ABS Siyah",
+    "store": "İstanbul Filament",
+    "url": "https://www.istanbulfilament.com/abs-siyah-1.75-mm-1kg-muhendislik-filament",
+    "code": "6749-1041-1755"
+  },
+  {
+    "id": "sunlu-abs",
+    "kind": "ABS",
+    "label": "Sunlu ABS",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/sunlu-abs",
+    "code": "cmua65bp7019r4yg3x52d9fur"
+  },
+  {
+    "id": "filamix-asa",
+    "kind": "ASA",
+    "label": "Filamix ASA",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/filamix-asa",
+    "code": "cmu9yslfs015g4y8gnv4n0qhy"
+  },
+  {
+    "id": "sunlu-asa",
+    "kind": "ASA",
+    "label": "Sunlu ASA",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/sunlu-asa",
+    "code": "cmua65ep801cx4yg3dzuif75h"
+  },
+  {
+    "id": "itpu",
+    "kind": "TPU",
+    "label": "TPU 95A Naturel",
+    "store": "İstanbul Filament",
+    "url": "https://www.istanbulfilament.com/tpu-95a-filament-naturel-seffaf-1-kg-175mm-005-mm",
+    "code": "4RLVCIONFW"
+  },
+  {
+    "id": "filamix-tpu",
+    "kind": "TPU",
+    "label": "Filamix TPU",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/filamix-tpu",
+    "code": "cmu9yscu500yi4y8gio13qhdq"
+  },
+  {
+    "id": "sunlu-tpu-95a",
+    "kind": "TPU",
+    "label": "Sunlu TPU-95A",
+    "store": "3DMANYA",
+    "url": "https://3dmanya.com/urun/sunlu-tpu-95a",
+    "code": "cmua65hjd01g14yg3o0bl9192"
+  },
+  {
+    "id": "nylon",
+    "kind": "Naylon",
+    "label": "Sunlu Easy PA Siyah",
+    "store": "Proff 3D",
+    "url": "https://www.proff3d.com/sunlu-easy-pa-nylon-filament-black-siyah-1.75mm-1-kg",
+    "code": "SUNEASYPA-BLK"
+  }
+]

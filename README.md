@@ -1,16 +1,75 @@
-# Tai_Soft 3D Baskı Hesaplayıcı v1.0
+# Tai_Soft 3D Baskı Hesaplayıcı v1.2.1
 
-FDM/FFF baskılar için Türkçe maliyet hesaplayıcı ve fiyat teklifi uygulaması. GitHub Pages üzerinde statik olarak çalışır. Görüntü işleme, Türkçe ve İngilizce ekran okuma, PDF oluşturma ve teklif kaydı tarayıcıda yapılır. Sunucu uygulaması, API anahtarı veya ücretli servis gerekmez.
+**STL veya 3MF yükleyin, bir fotoğraftan ölçüm yapın ya da dilimleyici özetini okutun.** FDM/FFF baskılara yönelik Türkçe uygulama, dosyalarınızı cihazınızda işler ve baskı maliyetinizi hesaplar. PDF teklif ve yedek oluşturabilir. Mağaza kontrolü için API anahtarı gerekmez.
 
-## GitHub Pages kurulumu
+## Hızlı başlangıç
 
-1. [GitHub’da yeni bir depo açın](https://github.com/new). Örnek depo adı `TaiSoft_3D`.
-2. ZIP dosyasını bilgisayarınızda açın. İçindeki dosya ve klasörleri depo köküne yükleyin. `index.html`, `sw.js`, `manifest.webmanifest` ve `assets` klasörü ana dizinde yan yana görünmeli. Alt klasörlerin yapısını koruyun. Kaynak paketin kendisini ZIP olarak yüklemek siteyi çalıştırmaz.
-3. Dosyaları `main` dalına kaydedin. Deponun **Settings → Pages** bölümünde **Source → Deploy from a branch** seçeneğini kullanın. Dal olarak **main**, klasör olarak **/(root)** seçip **Save** düğmesine basın.
-4. Yayın tamamlandığında aynı sayfadaki **Visit site** bağlantısını açın. Kamera ve uygulama kurulumu için HTTPS adresini kullanın.
-5. Uygulamada **Ayarlar** bölümüne işletme adınızı, iletişim bilgilerinizi, filament ve üretim giderlerinizi yazıp kaydedin. Ardından **Yeni hesap** ile başlayın.
+- **Windows’ta hemen kullanmak için** tek dosyalık HTML’yi Edge veya Chrome ile açın. Bu sürümün ilk fiyatları dosya oluşturulduğunda kontrol edilmiştir.
+- **Günlük fiyat takibi, Android ve iPhone için** aşağıdaki GitHub Pages kurulumunu tamamlayıp HTTPS adresini açın.
+- **Önceki sürümden geçerken** önce Ayarlar → Yedekle ile teklif ve ayarlarınızı indirin. Aynı site adresinde ve tarayıcıda eski kayıtlar okunur. Adres veya cihaz değiştiyse Ayarlar → İçe aktar ile yedeği yükleyin. Eski örnek birim fiyatları otomatik takibe geçer. Farklı kaydedilen alış fiyatları korunur. Kaydedilmiş teklifler, oluşturuldukları fiyatı kullanmaya devam eder.
 
-[GitHub Pages yayın kaynağı kılavuzu](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+## v1.2.1 ile model yükleme düzeltmesi
+
+- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.2.1 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
+- **GitHub Pages kullanıyorsanız** mevcut projenizin köküne güncel paketin içeriğini yükleyin. Alt klasörleri ve `.github/workflows/filament.yml` dosyasını da güncelleyin. Yayın işlemi tamamlandıktan sonra yeni sürüme geçmek için sayfayı yenileyin. Eski sekme açıksa kaydedilmemiş hesabı kaydedip sekmeyi kapatın ve siteyi tekrar açın.
+- **Yerel kullanıyorsanız** ZIP’in tamamını çıkardığınızda `index.html` içinden STL ve 3MF açabilirsiniz. PDF ve ekran okuma dâhil yerel kullanım için tek dosyalık HTML sürümü tüm bileşenleri içerir.
+- Model okuyucusu ve örnek 3MF uygulamaya gömülüdür. Model yüklenirken başka bir dosya indirilmez. Tarayıcı arka planda çalışmaya izin vermediğinde aynı model okuyucusu açık sekmede çalışır. Bu durumda büyük dosyalar işlenirken sekme kısa süreyle yanıt vermeyebilir.
+- Dosya sağlayıcınız içeriği okuyamazsa dosyayı önce cihazın İndirilenler veya Dosyalar klasörüne kaydedin. Geçersiz dosya, eksik üçgen verisi veya açık kenar uyarısında modeli yeniden dışa aktarın. Başka dosya seç ile tekrar deneyebilirsiniz.
+
+## STL ve 3MF ile fiyat hesaplama
+
+1. **Yeni hesap → STL / 3MF → Model yükle** ile dosyanızı açın. Bilgisayarda üstteki alana sürükleyip bırakabilirsiniz. **Örnek model** düğmesi, iki dişliden oluşan 3MF dosyasını açar.
+2. Görünümü değiştirmek için modeli sürükleyin. Yaklaştırma, uzaklaştırma ve sıfırlama düğmeleri görünümü değiştirir. Aynı işlevler için model alanına odaklanıp yön tuşlarını, +, − ve Home tuşlarını kullanabilirsiniz.
+3. **STL** için varsayılan birim milimetredir. Dosyayı santimetre, inç veya metre cinsinden hazırladıysanız doğru birimi seçin. **3MF** için birim dosyadan okunur. Birden çok baskı öğesi varsa **Fiyatlandırılacak parça** alanından bir öğe veya tüm seti seçin. Tek öğe içinde birleştirilmiş alt bileşenler birlikte kalır.
+4. X, Y ve Z ölçülerini kontrol edin. **Ölçek** tüm boyutları birlikte değiştirir. %200 seçilirse uzunluk iki, geometrik hacim sekiz katına çıkar. Önizlemedeki yakınlaştırma baskı boyutunu değiştirmez.
+5. **İç doluluk**, **Duvar kalınlığı**, **Destek payı** ve **Filament türü** alanlarını ayarlayın. **Yoğunluk ve baskı hızı** altında filament yoğunluğunu ve yazıcının saatte kullandığı ortalama gramı düzenleyebilirsiniz. Malzeme fiyatının kaynağı ve tarihi gösterilir.
+6. **Hesaba aktar** ile tahmini gramaj ve süreyi ana ekrana taşıyın. Üretim ve satış ayarlarını kontrol edin. Tekrar incele ile modeli yeniden düzenleyin. Tüm parçaları seçtiyseniz ana formdaki 1 adet bir set anlamına gelir. Örneğin iki parçalı bir seti üç kez basmak için adet alanına 3 girin.
+7. **Teklif oluştur** ile PDF hazırlayabilirsiniz. Kayıtta model türü, ölçeklenmiş ölçü özeti, doluluk ve malzeme tüketim hacmi saklanır. Model dosyası ve görüntüsü müşteri teklifine veya yedeğe eklenmez. Sayfa yenilendiğinde veya kayıt tekrar açıldığında 3B önizleme için dosyayı yeniden seçin.
+
+### Tahminin kapsamı
+
+- ASCII ve ikili STL ile ZIP tabanlı 3MF üçgen ağları okunur. Standart 3MF üretim listesi, ölçek, dönme, yansıma, tekrar eden parçalar ve arşiv içindeki model bağlantıları desteklenir. Tek işlemde bir dosya açılır. Birden çok bağımsız modeli topluca hesaplamak için aynı 3MF içinde ayrı üretim öğeleri olarak dışa aktarın.
+- Kapalı üçgenlerin işaretli hacimleri toplanır. Modelin geometrik hacmi ile kullanılan plastik miktarı farklıdır. Tahminde eşdeğer yarıçap `3 × hacim / yüzey alanı` alınır. Duvar kalınlığı bu yarıçaptan düşülüp kalan oran küpüyle iç hacim tahmin edilir. Duvarların arası doluluk oranıyla hesaplanır. Destek payı bu miktara yüzde olarak eklenir. Nihai ağırlık, malzeme hacmi ile yoğunluğun çarpımıdır. Süre, tahmini ağırlığın saatte tüketilen grama bölünmesiyle bulunur.
+- Örnek olarak 10 × 10 × 10 mm kapalı bir küpün hacmi 1 cm³ olur. %100 doluluk, sıfır destek ve 1,24 g/cm³ yoğunluk seçildiğinde 1,24 g hesaplanır.
+- Açık kenarlar, tutarsız yüzey yönleri ve bozuk arşivler hesaplamayı engelleyebilir. Modeli onarıp tekrar dışa aktarın. Çok parçalı 3MF’de sağlam bir öğeyi ayrı seçebilirsiniz. Kesişen hacimler toplanır. Kendini kesen yüzeyler, çok ince ayrıntılar ve karmaşık iç boşluklar hataya yol açabilir.
+- Her hesapta tek bir filament profili kullanılır. 3MF içindeki renkler, malzeme atamaları, yazıcı profilleri, G-code ve dilimleyici ayarları otomatik uygulanmaz. Önizlemenin turuncu rengi yalnızca görünüm içindir. Modeli dilimledikten sonra gerçek gramaj ve süre ile doğrulayın.
+- Sınırlar dosya başına 48 MB, açılan model XML verisi için 96 MB, baskı listesinde en fazla 1.500 öğe ve kopyalar dâhil 850.000 üçgendir. Düşük bellekli cihazlarda modeli sadeleştirin. Yalnızca G-code içeren arşivler, şifreli paketler ve dosya dışı bağlantılar desteklenmez.
+
+[3MF çekirdek biçim tanımı](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md)
+
+## Hangi fiyat kullanılır?
+
+**Baskı bilgileri → Fiyatlar** bölümünde filament türünü seçin. Her satırda ürün, satıcı, doğrulama tarihi, stok durumu ve 1 kg bedeli yer alır. Mağaza adına dokunarak ürün sayfasına gidebilirsiniz.
+
+- **Otomatik** seçim, izlenen mağazalarda ilgili tür için doğrulanabilen stoklu 1 kg’lık ürünlerin en düşük tek makara satış fiyatını kullanır. Renk ve alt tür fiyatı değiştirebilir. Kargo, havale ve çoklu alım indirimleri hesaba katılmaz.
+- **Belirli ürün** için fiyat düğmesine dokunun. Yeni liste geldiğinde o ürünün fiyatı izlenir. Stok biterse yeni ürün veya alış fiyatı seçmeniz istenir.
+- **Kendi fiyatınız** için ₺/kg alanına gerçek alış bedelinizi yazın. Sonraki hesaplara da uygulamak için Ayarlar’da ilgili filamentin fiyatını kaydedin. Otomatik takibe dönmek için **Stoklu en düşük fiyatı izle** seçeneğini işaretleyin.
+- **Listeyi yenile** sitenin yayımladığı son veriyi getirir. Site açıldığında, görünür hâle geldiğinde ve açık kaldığı sürece saatte bir listeyi kontrol eder. Bağlantı kesilirse son liste ve tarihi korunur. Üç günü aşan veya yeniden doğrulanamayan fiyatların yanında uyarı görünür.
+- **Yerel HTML** için Fiyatlar → Fiyat dosyası seç ile yenilenmiş `fiyatlar.json` dosyasını açın. Bu dosyayı yayımlanmış uygulamada Fiyatlar → Listeyi indir ile alabilirsiniz. Bu işlem müşteri yedeklerinden ayrıdır.
+
+### 27 Aralık 2026 tarihinde doğrulanan örnek fiyatlar
+
+Aşağıda takip edilen 16 ürün arasından her tür için birer örnek gösterilir. Tutarlar değişebilir. Güncel kontrol tarihini uygulamada doğrulayın.
+
+| Filament | Ürün sayfası | TL/kg |
+| --- | --- | ---: |
+| PLA | [3DMANYA · microZEY PLA Pro Basic](https://3dmanya.com/urun/microzey-pla-pro-basic) | 459,00 |
+| PLA+ | [İstanbul Filament · PLA+ 500 Siyah](https://www.istanbulfilament.com/pla-500mms-ten-rengi1kg-1885) | 459,00 |
+| PETG | [3DMANYA · microZEY HS PETG](https://3dmanya.com/urun/microzey-hs-petg) | 419,00 |
+| ABS | [İstanbul Filament · ABS Siyah](https://www.istanbulfilament.com/abs-siyah-1.75-mm-1kg-muhendislik-filament) | 575,00 |
+| ASA | [3DMANYA · Filamix ASA](https://3dmanya.com/urun/filamix-asa) | 824,90 |
+| TPU | [İstanbul Filament · TPU 95A Naturel](https://www.istanbulfilament.com/tpu-95a-filament-naturel-seffaf-1-kg-175mm-005-mm) | 850,00 |
+| Naylon | [Proff 3D · Sunlu Easy PA Siyah](https://www.proff3d.com/sunlu-easy-pa-nylon-filament-black-siyah-1.75mm-1-kg) | 1.194,95 |
+
+## GitHub Pages ve otomatik güncelleme
+
+1. Mevcut projenizi veya [yeni bir GitHub deposunu](https://github.com/new) açın. Varsayılan dalı `main` olarak kullanın.
+2. ZIP’i açın. `index.html`, `assets`, `scripts`, `test` ve **`.github/workflows/filament.yml`** dahil tüm içeriği dizin yapısını koruyarak depo köküne ekleyin. GitHub Desktop veya Git kullanmak gizli klasörleri de taşımanızı kolaylaştırır. Tarayıcıdan yüklediyseniz iş akışı dosyasının depoda göründüğünü kontrol edin. Eksikse **Add file → Create new file** alanına `.github/workflows/filament.yml` yolunu yazıp aynı adlı dosyanın içeriğini ekleyin.
+3. **Settings → Pages → Build and deployment → Source → GitHub Actions** seçeneğini kullanın. Gerekirse Actions sekmesinden iş akışlarını etkinleştirin.
+4. **Actions → TaiSoft 3D fiyat kontrolü ve Pages yayını → Run workflow** ile ilk yayını başlatın. İşlem başarıyla tamamlanınca Settings → Pages bölümündeki site adresini açın. Önceki sürüm açıksa eski sekmeleri kapatıp sayfayı yeniden açın.
+5. Akış `main` değiştiğinde ve her gün Türkiye saatiyle **07.17** için planlanmıştır. GitHub zamanlaması gecikebilir. Testlerden sonra ürün sayfaları kontrol edilir ve güncel dosyalar Pages’e yüklenir. Bu işlem kaynak dalınıza otomatik kayıt yazmaz. Görev durduysa en son başarılı yayının tarihi uygulamada kalır.
+
+[Pages yayın kaynağı](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) · [Zamanlanmış iş akışları](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 
 ## Cihazınıza ekleme
 
@@ -26,15 +85,15 @@ FDM/FFF baskılar için Türkçe maliyet hesaplayıcı ve fiyat teklifi uygulama
 
 ## Fotoğrafla hesaplama
 
-1. **Ürün fotoğrafı → Fotoğraf çek** ile çekim yapın. **Yükle** ile galeriden seçim yapabilirsiniz. Masaüstünde sürükleyip bırakma ve panodan görüntü yapıştırma da desteklenir.
-2. Tek ürünü düz ve zıt renkli bir fon önünde, tam karşıdan ve tüm kenarları görünecek şekilde çekin. Gölgenin zemine yayılmamasına dikkat edin.
-3. Parçanın gerçek yüksekliğini mm cinsinden yazın. Örneğin 15 cm için 150 girin. Görünen yatay ve dikey oranlardan genişlik önerilir. Bildiğiniz genişliği kendiniz de girebilirsiniz.
-4. Mavi sınır ürünü doğru izlemiyorsa eşik ayarını değiştirin. Fotoğrafta sürükleyerek inceleme alanını daraltın. Düzeltilemeyen sınırda başka fotoğraf kullanın.
-5. Şekli seçin. Yuvarlak kesitli parça, yatay kesitlerin dairesel olduğu varsayımını kullanır. Vazo seçimi üstü açık, tabanı kapalı, içi boş bir kabı modeller. Sabit derinlikli parça için üçüncü ölçü olan derinliği de girin.
-6. Filament, yoğunluk, duvar kalınlığı ve doluluğu kontrol edin. Baskı hızı, **saatte kullanılan ortalama gramdır**. Örneğin 100 gramlık bir iş 5 saat sürüyorsa 20 g/sa girin. Bu ortalamayı aynı yazıcı ve katman ayarlarıyla ölçün.
-7. Ön fiyatı görüp **Tahmini aktar** düğmesine dokunun. Gerekirse adı, adedi, gramajı veya süreyi değiştirin.
+1. **Yeni hesap → Ürün fotoğrafı → Fotoğraf çek** veya **Yükle** ile fotoğrafı açın. Baskının tamamını karşıdan, zıt renkli düz bir fon önünde ve gölgesiz çekin.
+2. Birden fazla belirgin nesne varsa **Seç** ile yalnızca baskıya dokunun. Alternatif olarak baskının çevresinde bir kutu çizin. Kutunun dışı ölçülmez. Bitişik nesneler için **Renk** ile tek renkteki bağlı alanı seçin veya **Çiz** ile dış hattı çizin.
+3. **Ekle** ve **Sil** ile kenarları, boşlukları ve gölgeleri düzeltin. **Geri al** son işlemi geri alır. **Sadece seçim** kutusunu açıp yalnızca istediğiniz parçanın kaldığını kontrol edin. Ölçümde ve sonuç önizlemesinde sadece seçili pikseller kullanılır.
+4. **Gerçek yükseklik** değerini mm olarak girin. Örneğin 15 cm için 150 yazın. Genişlik önerisi görünen oranlardan türetilir. İsterseniz gerçek genişliği de yazın.
+5. Yuvarlak kesitte yatay dilimler dairesel varsayılır. Vazo seçimi üstü açık, tabanı kapalı bir kabı modeller. Sabit derinlikli parçalarda gerçek derinliği girin.
+6. Filament, yoğunluk, duvar kalınlığı, doluluk ve baskı hızını kontrol edin. Hız için yazıcınızın **saatte tükettiği gramı** kullanın. 100 g’lık bir iş 5 saat sürüyorsa 20 g/sa girin.
+7. **Tahmini aktar** ile ana hesaba dönün. **Tekrar incele** ile seçim ve ölçüleri değiştirebilirsiniz.
 
-Tek cephe fotoğrafı gerçek ağırlığı, görünmeyen boşlukları, destekleri, iç dolguyu ve yazıcı hızını tek başına vermez. Fotoğraf yöntemi bir ön tahmindir. Organik, delikli, asimetrik veya çok parçalı modellerde hata yüksek olabilir. Kesin teklif öncesinde dilimleyici çıktısı ya da gerçek tartım ve süreyle doğrulayın.
+Fotoğraf bir ön tahmin verir. Uygulama görünür alanı renk ve sınırlarından ayırır. Malzemeyi, görünmeyen derinliği, destekleri veya iç dolguyu tek kareden tespit edemez. Özellikle karmaşık modellerde kesin teklif için dilimleyici değerleriyle veya gerçek gramaj ve süreyle doğrulayın.
 
 ## Dilimleyici ekranı ve elle giriş
 
@@ -44,7 +103,7 @@ Tek cephe fotoğrafı gerçek ağırlığı, görünmeyen boşlukları, destekle
 
 ## Giderler ve satış
 
-Tüm ilk değerler örnektir. Ücretler, filament profilleri, elektrik fiyatı ve KDV otomatik güncellenmez. Kendi maliyetlerinizi ve geçerli oranı girin. Ayarlar sayfasına kaydedilen varsayılanlar bir sonraki yeni hesapta uygulanır.
+Otomatik güncelleme filament fiyatları için geçerlidir. Diğer ilk değerler örnektir. Elektrik ücretini, makine giderini, işçiliği, fire oranını, hedef marjı ve uygulanacak KDV oranını kendinize göre düzenleyin. Ayarlara kaydettiğiniz varsayılanlar yeni hesaplarda uygulanır.
 
 | Kalem | Hesap |
 | --- | --- |
@@ -60,18 +119,17 @@ Tüm ilk değerler örnektir. Ücretler, filament profilleri, elektrik fiyatı v
 
 Yüzdeler formüllerde kesir olarak kullanılır. Hedef marj, net satış tutarı üzerinden hesaplanır. Satış hesabında ara değerlerin hassasiyeti korunur. Ekrandaki gider satırları kuruşa yuvarlanır. Birim fiyat yuvarlaması çoklu işlerde birkaç kuruşluk fark oluşturabilir. Kâr hesabı yalnızca girdiğiniz giderleri kapsar.
 
-**Örnek baskı** 320 g PLA, 800 TL/kg, 18 saat, 150 W, 5 TL/kWh, 12 TL/sa makine, %10 başarısız baskı, 20 dakika işçilik, 480 TL/sa işçilik ücreti ve 40 TL paketleme ile hesaplanır.
+**Örnek baskı** için 320 g PLA, 459 TL/kg, 18 saat, 150 W, 5 TL/kWh, 12 TL/sa makine, %10 başarısız baskı, 20 dakika işçilik, 480 TL/sa işçilik ücreti ve 40 TL paketleme kullanıldığında sonuç aşağıdaki gibidir.
 
 | Örnek sonuç | Tutar |
 | --- | ---: |
-| Filament, elektrik, makine | 256,00 + 13,50 + 216,00 TL |
-| Fire, işçilik, paketleme | 53,94 + 160,00 + 40,00 TL |
-| Toplam maliyet | 739,44 TL |
-| KDV hariç satış, %30 marj | 1.056,35 TL |
-| Örnek KDV, %20 | 211,27 TL |
-| Müşteri toplamı | **1.267,62 TL** |
-| Tahmini kâr | 316,91 TL |
-| Gerçek maliyet 712 TL ise kâr | 344,35 TL |
+| Filament, elektrik, makine | 146,88 + 13,50 + 216,00 TL |
+| Fire, işçilik, paketleme | 41,82 + 160,00 + 40,00 TL |
+| Toplam maliyet | **618,20 TL** |
+| KDV hariç satış, %30 marj | 883,14 TL |
+| Örnek KDV, %20 | 176,63 TL |
+| Müşteri toplamı | **1.059,77 TL** |
+| Tahmini kâr | 264,94 TL |
 
 ## Teklif, PDF ve yedek
 
@@ -82,15 +140,26 @@ Yüzdeler formüllerde kesir olarak kullanılır. Hedef marj, net satış tutar�
 - Kayıtlar tarayıcıya ve site adresine bağlıdır. Cihazlar arasında otomatik eşitleme yoktur. **Ayarlar → Yedekle** ile JSON dosyası alın. Diğer cihazda **İçe aktar** ile yükleyin. Aynı numaralı teklifler korunur, ayarlar yedekten alınır.
 - Müşteri bilgilerini içeren yedekleri ve teklifleri GitHub deposuna yüklemeyin.
 
-## Geliştirici notları
+## Bilgisayarda güncelleme ve testler
 
-Hazır paketi kullanmak için derleme gerekmez. Yerel test için proje klasöründe `python -m http.server 8080 --bind 127.0.0.1` çalıştırın ve [yerel sunucuyu](http://127.0.0.1:8080/) açın. ZIP içindeki çok dosyalı sürümün tüm özellikleri için bir HTTP sunucusu gerekir. Tek dosyalık HTML sürümü ayrıca doğrudan açılabilir.
+**Windows** bilgisayarda ZIP’in içeriğini yazma izniniz olan bir klasöre çıkarın. Bilgisayarınızda Python 3.10 veya üstü kuruluysa `Fiyatlari_Yenile.cmd` dosyasını çalıştırın. Bağlantı kurulunca fiyatları indirip yeni HTML’yi açar. Önceki HTML’deki kayıtlar için Fiyatlar → Fiyat dosyası seç yoluyla kaynak klasöründe oluşan `fiyatlar.json` dosyasını kullanabilirsiniz. HTML’yi kullanmak için Python gerekmez.
 
-- `core.js` maliyet hesaplarını, süre ve gram ayrıştırmasını, silüet ve hacim tahminini içerir.
-- `media.js` kamerayı ve tarayıcıdaki Tesseract OCR işçisini yönetir.
-- `app.js` formu, ayarları, kayıtları ve geçişleri yönetir. `pdf.js` A4 teklifi üretir.
-- `node --test test/core.test.js` komutu Node.js 20 ve üstünde ek paket gerektirmeden 19 testi çalıştırır.
-- Kaynağı düzenledikten sonra `python scripts/build.py` ile önbellek sürümünü güncelleyin. Python 3.10+ kullanın. Betik projenin bir üst dizinindeki `TaiSoft_3D_release` klasörüne ZIP ve tek dosyalık HTML yazar. Değişiklikleri güncel `sw.js` ile birlikte yayınlayın.
-- Bağımlılıklar yerel `assets` klasöründedir. Lisanslar ve OCR işçisi üzerindeki düzeltme `licenses` dizininde açıklanmıştır.
+**Geliştiriciler** proje kökünden aşağıdaki komutları çalıştırabilir. Python betikleri ek paket gerektirmez. Testler Node.js 20 veya üstünü ve Python 3.10 veya üstünü kullanır.
 
-Masaüstü Chromium ile Android ve iPhone ekranlarını taklit eden Chromium ve WebKit oturumlarında form, ekran okuma, ürün görseli, PDF ve teklif işlemleri denendi. Masaüstü kamera testi sanal kamera kullanır. Fiziksel telefon kameralarının izin ve görüntü biçimi davranışları cihaz üzerinde ayrıca doğrulanmalıdır.
+```sh
+python3 scripts/build.py --models-only
+node --test test/core.test.js test/selection.test.js test/model.test.js test/loader.test.js
+python3 -m unittest discover -s test -p "test_*.py"
+python3 scripts/prices.py
+python3 scripts/build.py
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+[Yerel test adresi](http://127.0.0.1:8080/)
+
+- `scripts/sources.json` takip edilen ürünleri içerir. `scripts/prices.py` ürün kimliğini, net ağırlığı, TL fiyatını ve stok durumunu doğrular. Tüm fiyat sorguları başarısız olursa mevcut dosyaları koruyarak işlemi durdurur. Mağaza sayfası değişirse kaynaklar yeniden kontrol edilmelidir.
+- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v121_release` klasörüne yazılır.
+- `scripts/model-loader.js` arka planda ve sekmede dosya okuma yollarını, `scripts/model-ui.js` model ekranını yönetir. Kaynakları düzenledikten sonra `scripts/build.py` çalıştırın. Oluşturulan `models.js` derlemede yeniden yazılır.
+- `assets/model/mesh.js` geometriyi okur ve yüzeyleri kontrol eder. `geometry.js` tüketimi, `viewer.js` etkileşimli görünümü, `models.js` dosya ve fiyat işlemlerini yönetir. `assets/model/disli.stl` ve `assets/model/disli-seti.3mf` deneme dosyalarıdır. `scripts/samples.py` ile yeniden üretilebilir.
+- `mask.js` ve `media.js` seçimi, kamerayı ve ekran okumayı yönetir. `core.js` hacim ve maliyetleri, `prices.js` fiyatları, `app.js` form ve teklifleri, `pdf.js` baskıya hazır teklifi işler.
+- Bağımlılıklar `assets` dizinindedir. Yazı tipi, 3MF okuyucu, OCR ve PDF bileşenlerinin lisans bilgileri `licenses` dizinindedir.

@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Tai_Soft ile fotoğraftan 3D baskı maliyetini tahmin edin, dilimleyici ekranını okuyun ve PDF fiyat teklifi hazırlayın.">
+  <meta name="description" content="Tai_Soft ile STL, 3MF veya fotoğraftan 3D baskı maliyetini tahmin edin, dilimleyici ekranını okuyun ve PDF fiyat teklifi hazırlayın.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Tai_Soft 3D">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
-  <title>Tai_Soft • 3D Baskı Hesaplayıcı</title>
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.2.1</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -38,6 +38,7 @@
     <section class="card source" id="drop">
      <div class="modes" role="group" aria-label="Baskı bilgilerini alma yöntemi">
       <button data-mode="photo" aria-pressed="true"><i data-ico="camera"></i>Ürün fotoğrafı</button>
+      <button data-mode="model" aria-pressed="false"><i data-ico="box"></i>STL / 3MF</button>
       <button data-mode="ocr" aria-pressed="false"><i data-ico="scan-text"></i>Ekran görüntüsü</button>
       <button data-mode="manual" aria-pressed="false"><i data-ico="pencil-line"></i>Elle giriş</button>
      </div>
@@ -45,6 +46,7 @@
       <div class="illustration" id="illustration">
        <div class="scanbox">
         <div class="vase-shadow"></div>
+        <div id="meshSymbol" hidden><i data-ico="file-box"></i></div>
         <img id="vase" alt="Turuncu spiral vazo örneği" src="assets/spiral.webp">
         <div class="ocr-art" hidden><b>Filament</b><strong>320 g</strong><b>Süre</b><strong>18 sa</strong></div>
         <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
@@ -52,15 +54,17 @@
       </div>
       <div class="hero-content">
        <h2 id="sourceTitle">Fotoğraftan hesapla</h2>
-       <p id="sourceDesc">Ürünü karşıdan çekin ve yüksekliğini girin. Gramajı ve baskı süresini tahmin edelim.</p>
+       <p id="sourceDesc">Fotoğrafta baskıyı seçin ve yüksekliğini girin. Gramajı, süreyi ve satış fiyatını görün.</p>
        <div class="buttons">
         <button class="btn primary" id="take"><i data-ico="camera"></i>Fotoğraf çek</button>
         <button class="btn border" id="upload"><i data-ico="upload"></i>Yükle</button>
+        <button class="btn border" id="sampleModel" hidden><i data-ico="boxes"></i>Örnek model</button>
        </div>
       </div>
      </div>
      <div id="manualText" hidden>Bir parça için filament miktarını ve baskı süresini aşağıya girin.</div>
-     <input type="file" hidden accept="image/*" id="selectFile">
+     <input type="file" hidden accept="image/*,.stl,.3mf" id="selectFile">
+     <input type="file" hidden accept=".stl,.3mf,model/stl,model/3mf" id="modelFile">
      <input type="file" hidden accept="image/*" capture="environment" id="captureFile">
      <div class="source-status" id="sourceStatus" hidden></div>
     </section>
@@ -75,6 +79,7 @@
       <div id="gramsSlot"></div>
       <div class="field"><span>Baskı süresi <small>/ adet</small></span><div class="duration"><label class="control"><input id="hours" aria-label="Saat" inputmode="numeric" maxlength="5"><span>sa</span></label><label class="control"><input id="minutes" aria-label="Dakika" inputmode="numeric" maxlength="2"><span>dk</span></label></div></div>
      </div>
+     <div class="rate-info" id="rateInfo"><i data-ico="coins"></i><div><strong id="rateKind"></strong><span id="rateName"></span></div><button id="chooseRate">Fiyatlar<i data-ico="chevron-right"></i></button></div>
     </section>
     <details class="card panel" id="costs">
      <summary><h2><i data-ico="sliders-horizontal"></i>Üretim giderleri</h2><i data-ico="chevron-down"></i></summary>
@@ -137,7 +142,7 @@
     </section>
     <section class="card panel"><div class="panel-head"><h2><i data-ico="sliders-horizontal"></i>Varsayılan değerler</h2></div>
       <div id="defaults" class="inputs grid"></div>
-      <p class="hint">İlk değerler örnek hesap içindir. Filament türünü seçip fiyatını, yoğunluğunu ve yazıcınızın ortalama tüketim hızını değiştirebilirsiniz.</p>
+      <p class="hint">Fiyatı elle yazdığınızda o filamentin otomatik fiyatı kapanır. Filament türünü seçip fiyatını, yoğunluğunu ve yazıcınızın ortalama tüketim hızını değiştirebilirsiniz.</p>
     </section>
    </div>
    <div class="input-column">
@@ -155,7 +160,8 @@
   </div>
  </section>
 </main>
-<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.0</span><span><i data-ico="lock-keyhole"></i> Fotoğraflar cihazınızda işlenir.</span></footer>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.2.1</span><span><i data-ico="lock-keyhole"></i> Dosyalar cihazınızda işlenir.</span></footer>
+<input hidden id="importRates" type="file" accept=".json,application/json">
 <dialog id="modal" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>
  <div id="dialogBody"></div>
@@ -163,7 +169,13 @@
 <div id="toast" role="status" hidden></div>
 <noscript>Hesaplama için tarayıcınızın JavaScript özelliğini açın.</noscript>
 <script src="icons.js"></script>
+<script src="mask.js"></script>
+<script src="geometry.js"></script>
+<script src="viewer.js"></script>
+<script src="models.js"></script>
 <script src="core.js"></script>
+<script src="rates.js"></script>
+<script src="prices.js"></script>
 <script src="media.js"></script>
 <script src="pdf.js"></script>
 <script src="app.js"></script>

@@ -1,7 +1,7 @@
 'use strict';
 // Önbellek anahtarı bu projenin yayın dizinine göre ayrılır.
 const prefix='taisoft-3d-'+self.registration.scope+'-';
-const version=prefix+'422b036b5dca';
+const version=prefix+'12b31e637615';
 const files=[
   "./",
   "./app.js",
@@ -22,17 +22,24 @@ const files=[
   "./assets/spiral.webp",
   "./assets/taisoft.webp",
   "./core.js",
+  "./geometry.js",
   "./icons.js",
   "./index.html",
   "./manifest.webmanifest",
+  "./mask.js",
   "./media.js",
+  "./models.js",
   "./pdf.js",
-  "./style.css"
+  "./prices.js",
+  "./rates.js",
+  "./style.css",
+  "./viewer.js"
 ];
 const urls=new Set(files.map(p=>new URL(p,self.registration.scope).href));
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(version);
  await cache.addAll(files.map(p=>new Request(new URL(p,self.registration.scope),{cache:'reload'})));
+ await self.skipWaiting();
 })()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const stale=(await caches.keys()).filter(k=>k.startsWith(prefix)&&k!==version);

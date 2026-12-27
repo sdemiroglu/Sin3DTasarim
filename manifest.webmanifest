@@ -2,7 +2,7 @@
   "id":"./",
   "name":"Tai_Soft 3D Baskı Hesaplayıcı",
   "short_name":"Tai_Soft 3D",
-  "description":"3D baskı fotoğrafından tahmin, dilimleyici ekranı okuma ve PDF fiyat teklifi.",
+  "description":"STL, 3MF veya fotoğraftan 3D baskı maliyeti, dilimleyici ekranı okuma ve PDF teklif.",
   "lang":"tr-TR",
   "start_url":"./",
   "scope":"./",

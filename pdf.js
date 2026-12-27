@@ -70,6 +70,10 @@ async function makePDF(rec){
     paragraph(rec.note.replace(/\s*\n\s*/g,'  '),43,554,505,10.5,16);
   }
   if(rec.method==='estimate')label('Fotoğrafa dayalı ön tahmindir. Kesin tutar, model dilimlendikten sonra doğrulanmalıdır.',43,711,10,bold,muted,'left',507);
+  if(rec.method==='model'){
+    if(rec.model)label(rec.model.label,43,690,10,font,muted,'left',507);
+    label('3D modelden yapılan ön tahmindir. Kesin tutar, model dilimlendikten sonra doğrulanmalıdır.',43,711,10,bold,muted,'left',507);
+  }
   bar(745);label('Bu belge fiyat teklifi niteliğindedir. Fatura yerine geçmez.',43,770,10,font,muted);
   label('Tai_Soft 3D',43,800,10,bold,ink);label('1 / 1',552,800,10,bold,muted,'right');
   const bytes=await pdf.save();

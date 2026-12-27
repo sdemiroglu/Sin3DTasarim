@@ -5,14 +5,14 @@ function initMedia(){
     if(/iPhone|iPad|Android|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&navigator.platform==='MacIntel')$('captureFile').click();
     else webcam();
   });
-  on('upload',()=>$('selectFile').click());
+  on('upload',()=>$(mode==='model'?'modelFile':'selectFile').click());
   for(const id of ['selectFile','captureFile'])$(id).onchange=e=>{
     const file=e.target.files[0];e.target.value='';if(file)handlePhoto(file);
   };
   const box=$('drop');
   box.ondragover=e=>{e.preventDefault();box.classList.add('drag')};
   box.ondragleave=()=>box.classList.remove('drag');
-  box.ondrop=e=>{e.preventDefault();box.classList.remove('drag');if(e.dataTransfer.files[0])handlePhoto(e.dataTransfer.files[0])};
+  box.ondrop=e=>{e.preventDefault();box.classList.remove('drag');if(e.dataTransfer.files.length>1){notify('Tek hesap için bir dosya bırakın. Çok parçalı modelleri 3MF olarak ekleyebilirsiniz.');return}if(e.dataTransfer.files[0])handlePhoto(e.dataTransfer.files[0])};
   document.addEventListener('paste',e=>{
     if($('modal').open||$('hesapla').hidden)return;
     const f=e.clipboardData?.files?.[0];if(f?.type.startsWith('image/')){e.preventDefault();handlePhoto(f)}
@@ -31,6 +31,9 @@ function resizePhoto(src,w,h,longSide){
 }
 let pendingImage=0;
 async function handlePhoto(file){
+  if(/\.(stl|3mf)$/i.test(file.name)){
+    pendingImage++;setMode('model');return loadModel(file);
+  }
   const m=mode==='ocr'?'ocr':'photo',serial=++pendingImage;
   if(file.size>35*1024*1024||!file.size||!file.type.startsWith('image/')||file.type.includes('svg')){
     notify('En fazla 35 MB boyutunda bir fotoğraf veya ekran görüntüsü seçin.');return;
@@ -75,16 +78,22 @@ async function openMedia(url,m,meta=null){
 }
 
 function measurePhoto(img,url,meta){
-  const cfg=method==='demo'&&!active?settings.values:getData();
-  const orig=resizePhoto(img,img.width,img.height,600);
+  const cfg=method==='demo'&&!active?freshValues():getData();
+  const orig=resizePhoto(img,img.width,img.height,800);
   const ctx=orig.getContext('2d'),w=orig.width,h=orig.height,pixels=ctx.getImageData(0,0,w,h);
   let box=meta?.box??null,shape=null,result=null,lastMeta=null;
   const initialKind=meta?.kind||'round';
-  showDialog('Fotoğraftan ölçüm',
-    '<p>Yüksekliği girin ve mavi sınırı kontrol edin. Arka plan seçildiyse ürünün çevresinde sürükleyerek ölçüm alanını daraltın.</p>'+
-    '<div class="media-grid"><div><div class="canvas-area"><canvas id="preview" aria-label="Algılanan silüet ve seçim alanı"></canvas></div>'+
-    '<label class="range">Eşik<input type="range" min="10" max="190" value="'+(meta?.threshold??45)+'" id="threshold"><button id="resetArea" type="button">Sıfırla</button></label>'+
-    '<div id="segmentMsg" class="sub" role="status"></div><div class="note info">Tek fotoğraftan iç yapı ve destekler ölçülemez. Düz bir fonda, tam karşıdan çekilmiş tek bir ürün kullanın.</div></div>'+
+  showDialog('Baskıyı seç ve ölç',
+    '<div class="media-grid photo-editor"><div class="mask-pane">'+
+    '<div class="mask-tools" role="group" aria-label="Nesne seçimi">'+
+    [['select','Seç','scan'],['color','Renk','focus'],['lasso','Çiz','pencil-line'],['add','Ekle','plus'],['erase','Sil','minus']].map(([id,label,k])=>'<button data-tool="'+id+'">'+icon(k)+label+'</button>').join('')+
+    '</div><div id="toolGuide" class="sub"></div>'+
+    '<div class="canvas-area"><canvas id="preview" aria-label="İstenen nesneye dokunun veya çevresini çizin"></canvas></div>'+
+    '<div class="mask-actions"><label><input id="onlyMask" type="checkbox">Sadece seçim</label><button id="undoMask" disabled>'+icon('rotate-ccw')+'Geri al</button><button id="resetArea">Sıfırla</button></div>'+
+    '<div id="segmentMsg" class="sub" role="status"></div>'+
+    '<label class="range" id="thresholdRow">Renk eşiği<input type="range" min="6" max="185" value="'+(meta?.threshold??40)+'" id="threshold"></label>'+
+    '<label class="range" id="brushRow" hidden>Fırça çapı<input type="range" min="3" max="60" step="1" value="18" id="brush"></label>'+
+    '<div class="mask-tip">Yalnızca seçilen alan ölçülür. Arka planı ve gölgeleri kontrol edin. Yüksekliği milimetre olarak girin.</div></div>'+
     '<div><div class="grid">'+field('mmH','Gerçek yükseklik','mm',meta?.height??'','','Örn. 150')+
     field('mmW','Genişlik','mm',meta?.fixedWidth?meta.width:'','','Otomatik')+
     '<label class="field full">Kesit ve dolgu tipi<select id="kind"><option value="round">Yuvarlak kesitli parça</option><option value="vase">Açık ağızlı vazo veya kap</option><option value="prism">Sabit derinlikli parça</option></select></label>'+
@@ -94,12 +103,14 @@ function measurePhoto(img,url,meta){
     '<label class="field">Filament türü<select id="photoMaterial">'+materialOptions+'</select></label>'+
     field('photoPrice','Filament fiyatı','₺/kg',Number.isFinite(cfg.price)?cfg.price:'')+
     field('photoDensity','Yoğunluk','g/cm³',meta?.density??cfg.density)+
-    field('flow','Baskı hızı','g/sa',meta?.speed??cfg.speed)+'</div>'+
+    field('flow','Baskı hızı','g/sa',meta?.speed??cfg.speed)+'</div><p id="photoSource" class="hint"></p>'+
     '<div class="reading" aria-live="polite"><span id="reading">Ölçü bekleniyor</span><b id="liveAmount"></b></div><p class="hint">Hız için yazıcınızın saatte tükettiği ortalama filament miktarını kullanın.</p></div></div>'+
     '<div class="buttons"><button id="another" class="btn border">Başka fotoğraf</button><button class="btn primary" disabled id="applyPhoto">'+icon('check')+'Tahmini aktar</button></div>',true);
   $('kind').value=initialKind;$('photoMaterial').value=cfg.material;
+  $('photoPrice').dataset.mode=method==='demo'&&!active?rateMode(cfg.material):priceMode;
   $('photoMaterial').onchange=()=>{
-    const values=settings.materials[$('photoMaterial').value];
+    $('photoPrice').dataset.mode=rateMode($('photoMaterial').value);
+    const values=materialProfile($('photoMaterial').value);
     ['photoPrice','photoDensity','flow'].forEach((k,i)=>$(k).value=tr(values[i]));
     calculatePreview();
   };
@@ -113,6 +124,8 @@ function measurePhoto(img,url,meta){
     const p={height,width:fixedWidth?val('mmW'):auto,depth:kind==='prism'?val('depth'):null,
       kind,wall:val('wall'),fill:kind==='vase'?0:val('fill'),density:val('photoDensity'),speed:val('flow'),fixedWidth,box,threshold:val('threshold')};
     p.price=val('photoPrice');p.material=$('photoMaterial').value;
+    p.rateMode=$('photoPrice').dataset.mode;
+    set('photoSource',priceHint(p.material,p.rateMode));
     result=TSCore.estimate(shape,p);
     if(!(p.price>=0&&p.price<=limits.price[1]))result=null;
     lastMeta={...p,shape};
@@ -122,49 +135,146 @@ function measurePhoto(img,url,meta){
     const issue=!shape?'Ürünü seçin.':!(height>0)?'Gerçek yüksekliği yazın.':kind==='prism'&&!(p.depth>0)?'Derinliği yazın.':'Ölçü, doluluk, fiyat ve hız değerlerini kontrol edin.';
     set('reading',result?'≈ '+tr(result.weight)+' g   ·   '+duration(result.time):issue);
   }
-  function draw(area){
-    c.putImageData(pixels,0,0);
-    if(shape){
-      const im=c.getImageData(0,0,w,h),d=im.data;
-      const mask=shape.mask;
-      for(let i=0;i<mask.length;i++){
-        if(!mask[i])continue;
-        if(!mask[i-1]||!mask[i+1]||!mask[i+w]||!mask[i-w]||!mask[i+2*w]||!mask[i-2*w]){
-          d[i*4]=15;d[i*4+1]=100;d[i*4+2]=255;
-        }
+  let tool='select',seed=meta?.seed||null,algorithm=meta?.algorithm||'select',gesture=null,editedMask=!!meta?.editedMask;
+  let mask=meta?.shape?.mask?.length===w*h?meta.shape.mask.slice():null;
+  const undo=[],instructions={
+    select:'Baskıya dokunun veya çevresinde bir kutu çizin.',
+    color:'Baskının rengine dokunun. Benzer renkteki bitişik alanlar seçilir.',
+    lasso:'Parmağınızı kaldırmadan ürünün dış kenarını çizin. Çizgi otomatik kapanır.',
+    add:'Eksik kısımların üzerinden geçerek seçime ekleyin.',
+    erase:'Gölgeyi, zemini veya istenmeyen kısmı silin.'
+  };
+  const issues={
+    many:'Birden çok nesne var. Yalnızca fiyatlandırılacak baskıya dokunun.',
+    none:'Ürün ayrıştırılamadı. Renk veya Çiz ile seçim yapın.',
+    miss:'Bu noktada baskı bulunamadı. Ürüne dokunun veya kenarını çizin.',
+    edge:'Seçim görüntü kenarına taşıyor. Ürünün çevresini çizin veya daha net bir fotoğraf kullanın.'
+  };
+  function snapshot(){
+    return {mask:mask?.slice()||null,box,seed,algorithm,editedMask,threshold:val('threshold')};
+  }
+  function remember(s=snapshot()){
+    if(undo.length>=12)undo.shift();
+    undo.push(s);$('undoMask').disabled=false;
+  }
+  function displayMode(k){
+    tool=k;
+    all('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===k)));
+    const brush=k==='add'||k==='erase';
+    $('brushRow').hidden=!brush;$('thresholdRow').hidden=brush||k==='lasso';
+    $('threshold').disabled=editedMask;
+    set('toolGuide',instructions[k]);
+    if(k!=='select')$('onlyMask').checked=false;
+    draw();
+  }
+  function draw(temp=mask){
+    if(!temp){c.putImageData(pixels,0,0);return}
+    const output=c.createImageData(w,h),a=output.data,raw=pixels.data,only=$('onlyMask').checked;
+    for(let i=0;i<temp.length;i++){
+      const j=i*4;
+      if(temp[i]){
+        const x=i%w;
+        const border=!only&&(x<2||x>=w-2||!temp[i-1]||!temp[i+1]||!temp[i+w]||!temp[i-w]||!temp[i-2]||!temp[i+2]||!temp[i+w*2]||!temp[i-w*2]);
+        a[j]=border?0:raw[j];a[j+1]=border?142:raw[j+1];a[j+2]=border?255:raw[j+2];a[j+3]=255;
+      }else if(!only){
+        a[j]=raw[j]*.32+12;a[j+1]=raw[j+1]*.32+16;a[j+2]=raw[j+2]*.32+29;a[j+3]=255;
       }
-      c.putImageData(im,0,0);
     }
-    if(area){
-      const [x,y,x2,y2]=area;
-      c.fillStyle='#111a3c52';c.beginPath();c.rect(0,0,w,h);c.rect(x,y,x2-x,y2-y);c.fill('evenodd');
-      c.strokeStyle='#2264e9';c.lineWidth=3;c.setLineDash([7,5]);c.strokeRect(x,y,x2-x,y2-y);
-    }
+    c.putImageData(output,0,0);
+  }
+  function review(issue=''){
+    shape=TSMask.measure(mask,w,h);
+    if(!shape)mask=null;
+    $('onlyMask').disabled=!shape;
+    if(!shape)$('onlyMask').checked=false;
+    $('threshold').disabled=editedMask;
+    $('segmentMsg').classList.toggle('issue',!shape);
+    set('segmentMsg',shape?('Seçilen alan · '+shape.pxWidth+' × '+shape.pxHeight+' px'+(shape.clipped?' · Kenarları kontrol edin.':'')):(issues[issue]||'Ölçüm için bir nesne seçin.'));
+    draw();calculatePreview();
   }
   function analyze(){
-    shape=TSCore.segment(pixels.data,w,h,val('threshold'),box);draw(box);
-    if(shape&&(shape.pxHeight<3||shape.pxWidth<3))shape=null;
-    set('segmentMsg',!shape?'Sınır bulunamadı. Eşiği azaltın veya daha sade bir fon kullanın.':
-      shape.clipped?'Sınır görüntü kenarına değiyor. Alanı daraltın veya yeniden çekin.':'Mavi çizgi ürünün görünen sınırını gösterir.');
-    calculatePreview();
+    const found=TSMask.detect(pixels.data,w,h,val('threshold'),box,seed,algorithm);
+    mask=found.mask||null;editedMask=false;
+    review(found.issue);
   }
-  let anchor=null;
-  const pointer=e=>{
+  const point=e=>{
     const rect=canvas.getBoundingClientRect();
-    return [Math.round(Math.min(w,Math.max(0,w*(e.clientX-rect.left)/rect.width))),
-            Math.round(Math.min(h,Math.max(0,h*(e.clientY-rect.top)/rect.height)))];
+    return [Math.max(0,Math.min(w-1,Math.floor((e.clientX-rect.left)*w/rect.width))),
+            Math.max(0,Math.min(h-1,Math.floor((e.clientY-rect.top)*h/rect.height)))];
   };
-  const region=e=>{const [x,y]=pointer(e),[a,b]=anchor;return [Math.min(a,x),Math.min(b,y),Math.max(a,x),Math.max(b,y)]};
-  canvas.onpointerdown=e=>{anchor=pointer(e);canvas.setPointerCapture(e.pointerId)};
-  canvas.onpointermove=e=>{if(anchor)draw(region(e))};
-  canvas.onpointercancel=()=>{anchor=null;draw(box)};
-  canvas.onpointerup=e=>{if(!anchor)return;const r=region(e);anchor=null;if(r[2]-r[0]>8&&r[3]-r[1]>8)box=r;analyze()};
+  function outline(points,rect){
+    draw();c.save();c.strokeStyle='#1dbdff';c.lineWidth=Math.max(2,w/180);c.lineJoin='round';
+    if(rect){c.setLineDash([7,5]);c.strokeRect(...rect)}
+    else{
+      c.beginPath();c.moveTo(...points[0]);for(const p of points.slice(1))c.lineTo(...p);
+      c.stroke();c.closePath();c.fillStyle='#1485ff40';c.fill();
+    }
+    c.restore();
+  }
+  canvas.onpointerdown=e=>{
+    if(gesture||!e.isPrimary||e.button!==0)return;
+    const start=point(e);
+    gesture={id:e.pointerId,start,last:start,points:[start],before:snapshot(),
+      stroke:tool==='add'||tool==='erase'?(mask?.slice()||new Uint8Array(w*h)):null};
+    canvas.setPointerCapture(e.pointerId);
+    if(gesture.stroke)move(e);
+  };
+  function move(e){
+    if(!gesture||gesture.id!==e.pointerId)return;
+    const g=gesture,p=point(e);
+    if(g.stroke){
+      const size=Math.max(1,Math.round(val('brush')*w/canvas.getBoundingClientRect().width/2));
+      TSMask.brush(g.stroke,w,h,g.last,p,size,tool==='add'?1:0);
+      draw(g.stroke);c.save();c.lineWidth=2;c.strokeStyle='white';c.beginPath();c.arc(...p,size,0,2*Math.PI);c.stroke();c.restore();
+    }else if(tool==='lasso'){
+      if(Math.hypot(p[0]-g.last[0],p[1]-g.last[1])>=1)g.points.push(p);
+      outline(g.points);
+    }else if(tool==='select')outline(null,[...g.start,p[0]-g.start[0],p[1]-g.start[1]]);
+    g.last=p;
+  }
+  canvas.onpointermove=move;
+  canvas.onpointercancel=()=>{gesture=null;draw()};
+  canvas.onpointerup=e=>{
+    if(!gesture||gesture.id!==e.pointerId)return;
+    move(e);const g=gesture;gesture=null;
+    const [x,y]=g.start,[u,v]=g.last;
+    if(tool==='lasso'&&g.points.length<3){draw();set('toolGuide','Ürünün kenarı boyunca sürükleyerek seçim yapın.');return}
+    remember(g.before);
+    if(g.stroke||tool==='lasso'){
+      mask=g.stroke||TSMask.polygon(w,h,g.points);seed=null;box=null;editedMask=true;review();return;
+    }
+    seed=[x,y];box=null;algorithm=tool;
+    if(tool==='select'&&Math.abs(u-x)>9&&Math.abs(v-y)>9){
+      box=[Math.min(x,u),Math.min(y,v),Math.max(x,u)+1,Math.max(y,v)+1];seed=null;
+    }
+    analyze();
+  };
+  $('threshold').onpointerdown=()=>remember();
   $('threshold').oninput=analyze;
-  on('resetArea',()=>{box=null;$('threshold').value=45;analyze()});
-  ['kind','mmH','mmW','depth','wall','fill','photoPrice','photoDensity','flow'].forEach(id=>$(id).oninput=calculatePreview);
+  $('onlyMask').onchange=()=>draw();
+  all('[data-tool]').forEach(b=>b.onclick=()=>displayMode(b.dataset.tool));
+  on('undoMask',()=>{
+    const s=undo.pop();if(!s)return;
+    ({mask,box,seed,algorithm,editedMask}=s);$('threshold').value=s.threshold;
+    $('undoMask').disabled=!undo.length;review();
+  });
+  on('resetArea',()=>{
+    remember();$('threshold').value=40;$('onlyMask').checked=false;
+    box=seed=null;algorithm='select';displayMode('select');analyze();
+  });
+  ['kind','mmH','mmW','depth','wall','fill','photoDensity','flow'].forEach(id=>$(id).oninput=calculatePreview);
+  $('photoPrice').oninput=()=>{$('photoPrice').dataset.mode='manual';calculatePreview()};
+  $('photoPrice').addEventListener('catalogchange',calculatePreview);
   on('another',()=>{closeDialog();setMode('photo');$('selectFile').click()});
-  on('applyPhoto',()=>{if(result)applyReading(url,'estimate',result.weight,result.time,lastMeta)});
-  analyze();
+  on('applyPhoto',()=>{
+    if(!result||!shape||!mask)return;
+    const cutout=newCanvas(shape.pxWidth,shape.pxHeight),ctx=cutout.getContext('2d');
+    const cropped=ctx.createImageData(shape.pxWidth,shape.pxHeight);
+    cropped.data.set(TSMask.cut(pixels.data,w,h,shape));ctx.putImageData(cropped,0,0);
+    applyReading(url,'estimate',result.weight,result.time,{...lastMeta,thumbnail:cutout.toDataURL('image/png'),seed,algorithm,editedMask});
+  });
+  displayMode('select');
+  if(mask)review();else analyze();
 }
 
 function ocrCanvas(img,extra=false){

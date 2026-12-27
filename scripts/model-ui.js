@@ -1,0 +1,176 @@
+'use strict';
+// Ham dosya tekliflere eklenmez.
+let modelState=null,modelRecord=null,modelPoster='',modelExamplePromise=null;
+const meshNumber=new Intl.NumberFormat('tr-TR',{maximumFractionDigits:2});
+const meshFine=new Intl.NumberFormat('tr-TR',{maximumSignificantDigits:6});
+const mmText=d=>d.map(v=>meshNumber.format(v)).join(' × ')+' mm';
+function safeModelInfo(r){
+  if(!r||!Number.isFinite(r.cc)||r.cc<=0||r.cc>1e7||!['STL','3MF'].includes(r.format))return null;
+  return {cc:r.cc,format:r.format,label:cleanText(r.label,150)};
+}
+function initModels(){
+  const file=$('modelFile');
+  if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&navigator.platform==='MacIntel'))
+    file.removeAttribute('accept');
+  file.onchange=()=>{
+    const selected=file.files[0];file.value='';
+    if(selected)loadModel(selected);
+  };
+  on('sampleModel',()=>loadModel(null,true));
+}
+function loadExampleMesh(){
+  if(!modelExamplePromise){
+    modelExamplePromise=modelWorker(modelExampleBytes(),'3MF').then(data=>{
+        data.filename='Dişli seti.3mf';
+        const s=data.parts.flatMap(p=>p.solids);
+        modelPoster=MeshView.poster(s,TSGeometry.bounds(s));
+        if(mode==='model'&&!modelState)showMediaThumbnail();
+        return data;
+      }).catch(e=>{modelExamplePromise=null;throw e});
+  }
+  return modelExamplePromise;
+}
+function showModelImage(){
+  const img=$('vase'),src=modelState?.thumbnail||modelPoster;
+  img.alt=modelState?'Seçilen model':'Örnek dişli seti';
+  img.classList.remove('user-photo');img.classList.add('model-photo');
+  if(src&&img.getAttribute('src')!==src)img.src=src;
+  img.hidden=!src;
+  document.querySelector('.ocr-art').hidden=true;
+  document.querySelector('.vase-shadow').hidden=!src;
+  if(!modelPoster&&!modelState)loadExampleMesh().catch(()=>{});
+}
+async function loadModel(file,sample=false){
+  const filename=sample?'Dişli seti.3mf':file.name.trim(),format=filename.split('.').pop().toUpperCase();
+  if(!sample&&(!/\.(stl|3mf)$/i.test(filename)||!file.size||file.size>48*1048576)){
+    notify('En fazla 48 MB boyutunda, boş olmayan bir STL veya 3MF seçin.');return;
+  }
+  const controller=new AbortController();
+  showDialog('Model inceleniyor','<div class="mesh-load"><div class="mesh-spin"></div><div><strong>'+esc(filename)+'</strong><p class="hint">Geometri ve kapalı yüzeyler kontrol ediliyor.</p></div></div>'+
+    '<div class="buttons"><button class="btn border" id="stopMesh">Vazgeç</button></div>',false,()=>controller.abort());
+  on('stopMesh',closeDialog);
+  try{
+    const data=sample?await loadExampleMesh():await modelWorker(await readModelFile(file,controller.signal),format,controller.signal);
+    if(controller.signal.aborted)return;
+    data.filename=cleanText(filename,220);
+    modelDialog(data);
+  }catch(e){
+    if(controller.signal.aborted)return;
+    showDialog('Model açılamadı','<p>'+esc(e.message)+'</p><div class="buttons"><button class="btn border" id="meshCancel">Kapat</button><button class="btn primary" id="retryMesh">Başka dosya seç</button></div>');
+    on('meshCancel',closeDialog);on('retryMesh',()=>{closeDialog();$('modelFile').click()});
+  }
+}
+function modelDialog(data,old=null){
+  const cfg=method==='demo'&&!active?freshValues():getData(),saved=old?.options||{};
+  const isSTL=data.format==='STL',many=data.parts.length>1;
+  const snames=data.parts.map((part,i)=>(i+1)+'. '+(part.name||'Parça '+(i+1)));
+  const choices='<label class="field full">Fiyatlandırılacak parça<select id="modelPart"><option value="-1">Tüm parçalar ('+data.parts.length+') · 1 set</option>'+
+    snames.map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')+'</select></label>';
+  const unitField='<label class="field unit-field">STL birimi<select id="modelUnit"><option value="1">Milimetre</option><option value="10">Santimetre</option><option value="25.4">İnç</option><option value="1000">Metre</option></select></label>';
+  let view=null,solids=[],bounds,result,params,calc,choice;
+  const compact=matchMedia('(max-width:640px)');
+  showDialog('3D modelden hesapla',
+    '<div class="media-grid mesh-editor"><div>'+
+    '<div class="mesh-file">'+icon('file-box')+'<strong>'+esc(data.filename)+'</strong></div>'+
+    '<div class="mesh-stage"><canvas id="modelCanvas" width="820" height="580" tabindex="0" aria-label="Üç boyutlu modeli döndürmek için sürükleyin veya ok tuşlarını kullanın"></canvas>'+
+    '<span class="mesh-badge">'+data.format+'</span>'+
+    '<div class="mesh-tools">'+[['modelZoomOut','minus','Uzaklaştır'],['modelZoomIn','plus','Yaklaştır'],['modelReset','rotate-ccw','Görünümü sıfırla']].map(([id,ic,label])=>'<button id="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'</button>').join('')+'</div></div>'+
+    '<div class="mesh-drag">'+icon('rotate-3d')+'Döndürmek için sürükleyin</div>'+
+    '<div class="mesh-measures"><div><span>Ölçüler · X × Y × Z</span><b id="modelDims">—</b></div>'+
+    '<div><span>Hacim</span><b id="modelVolume">—</b></div><div><span>Yüzey alanı</span><b id="modelArea">—</b></div></div>'+
+    '<p id="meshCheck" class="hint"></p>'+
+    '<p class="hint mesh-explain">'+(isSTL?'STL birimini ve ölçüleri kontrol edin.':'3MF birimi otomatik okundu. '+
+      (many?'Tüm parçalar birlikte bir set sayılır. ':'')+'Çakışan hacimler ayrı hesaplanır. ')+
+    'Tek malzeme için ön tahmindir. Kesin gramajı ve süreyi dilimleyicide doğrulayın.</p></div>'+
+    '<div><div class="grid mesh-fields">'+(many?choices:'')+(isSTL?unitField:'')+
+    field('modelScale','Ölçek','%',saved.scale??100)+field('modelFill','İç doluluk','%',saved.fill??15)+
+    field('modelWall','Duvar kalınlığı','mm',saved.wall??1.2)+field('modelSupport','Destek payı','%',saved.support??0)+
+    '<label class="field">Filament türü<select id="modelMaterial">'+materialOptions+'</select></label>'+
+    field('modelPrice','Filament fiyatı','₺/kg',Number.isFinite(cfg.price)?cfg.price:'')+'</div>'+
+    '<div class="mesh-rate" id="modelSource"></div>'+
+    '<details class="mesh-details"><summary>Yoğunluk ve baskı hızı</summary><div class="grid">'+
+    field('modelDensity','Yoğunluk','g/cm³',cfg.density)+field('modelSpeed','Baskı hızı','g/sa',cfg.speed)+'</div>'+
+    '<p class="hint">Yazıcınızın bir saatte ortalama kaç gram filament tükettiğini girin. Destek payı, hesaplanan gramaja eklenir.</p></details>'+
+    '<div class="mesh-quote" id="meshQuote" aria-live="polite"><span id="meshUsage"></span><strong id="meshAmount"></strong><small id="meshQty"></small></div></div></div>'+
+    '<div class="buttons mesh-actions"><button id="anotherModel" class="btn border">'+icon('upload')+'Başka dosya</button><button class="btn primary" disabled id="applyModel">'+icon('check')+'Hesaba aktar</button></div>',true,()=>{
+      view?.dispose();if(compact.removeEventListener)compact.removeEventListener('change',arrange);else compact.removeListener?.(arrange);
+    });
+  const editor=document.querySelector('.mesh-editor');
+  function arrange(){
+    if(compact.matches){
+      document.querySelector('.mesh-actions').prepend($('meshQuote'));
+      if(many)editor.querySelector('.mesh-stage').before($('modelPart').parentElement);
+    }else{
+      editor.lastElementChild.append($('meshQuote'));
+      if(many)editor.querySelector('.mesh-fields').prepend($('modelPart').parentElement);
+    }
+  }
+  arrange();if(compact.addEventListener)compact.addEventListener('change',arrange);else compact.addListener?.(arrange);
+  view=MeshView.interactive($('modelCanvas'));
+  if(isSTL)$('modelUnit').value=String(saved.unit??1);
+  if(many)$('modelPart').value=String(saved.choice??-1);
+  $('modelMaterial').value=cfg.material;
+  $('modelPrice').dataset.mode=method==='demo'&&!active?rateMode(cfg.material):priceMode;
+  function update(){
+    const material=$('modelMaterial').value,price=val('modelPrice'),rateMode=$('modelPrice').dataset.mode;
+    params={choice,material,price,rateMode,unit:isSTL?val('modelUnit'):1,scale:val('modelScale'),fill:val('modelFill'),
+      support:val('modelSupport'),wall:val('modelWall'),density:val('modelDensity'),speed:val('modelSpeed')};
+    result=TSGeometry.estimate(solids,bounds,params);
+    const invalid=bounds.open||bounds.flipped||bounds.flat;
+    set('modelDims',result.dims?mmText(result.dims):'—');
+    set('modelVolume',!invalid&&result.volume?meshFine.format(result.volume)+' cm³':'—');
+    set('modelArea',result.area?meshFine.format(result.area)+' cm²':'—');
+    set('meshCheck',meshNumber.format(bounds.faces)+' üçgen · '+(invalid?'Yüzey hatası':'Kapalı yüzey')+(data.skipped?' · Model dışı öğeler atlandı':''));
+    set('modelSource',priceHint(material,rateMode));
+    calc=!result.error?calculate({...cfg,...params,grams:result.weight,hours:Math.floor(result.time/60),minutes:result.time%60}):null;
+    const error=result.error||(calc?.error==='price'?'Geçerli bir filament fiyatı girin.':calc?.error?validationMessage(calc.error):'');
+    $('meshQuote').classList.toggle('problem',!!error);
+    set('meshUsage',error||('≈ '+tr(result.weight)+' g · '+(result.time<60?result.time+' dk':duration(result.time))));
+    set('meshAmount',error?'':money(calc.gross));
+    set('meshQty',error?'':cfg.qty+(choice===-1&&many?' set':' adet')+' · '+(cfg.tax?'KDV dâhil':'KDV %0'));
+    $('applyModel').disabled=!!error;
+  }
+  function choosePart(){
+    choice=many?Number($('modelPart').value):-1;
+    solids=(choice===-1?data.parts:[data.parts[choice]]).flatMap(p=>p.solids);
+    bounds=TSGeometry.bounds(solids);
+    view.update(solids,bounds);update();
+  }
+  if(many)$('modelPart').onchange=choosePart;
+  if(isSTL)$('modelUnit').onchange=update;
+  ['modelScale','modelFill','modelWall','modelSupport','modelDensity','modelSpeed'].forEach(id=>$(id).oninput=update);
+  $('modelMaterial').onchange=()=>{
+    const k=$('modelMaterial').value,arr=materialProfile(k);
+    ['modelPrice','modelDensity','modelSpeed'].forEach((id,i)=>$(id).value=tr(arr[i]));
+    $('modelPrice').dataset.mode=rateMode(k);update();
+  };
+  $('modelPrice').oninput=()=>{$('modelPrice').dataset.mode='manual';update()};
+  $('modelPrice').addEventListener('catalogchange',update);
+  on('anotherModel',()=>{closeDialog();$('modelFile').click()});
+  on('applyModel',()=>{
+    update();if(!calc||calc.error||result.error)return;
+    const name=choice<0?data.filename.replace(/\.(?:stl|3mf)$/i,''):data.parts[choice].name||snames[choice];
+    const label=data.format+' · '+mmText(result.dims)+' · %'+tr(params.fill)+' dolgu'+(many&&choice===-1?' · '+data.parts.length+' parça':'');
+    const thumb=MeshView.poster(solids,bounds);
+    applyMesh(data,params,result,name,label,thumb);
+  });
+  choosePart();
+}
+function applyMesh(data,p,r,name,label,thumbnail){
+  const prior=modelState;
+  if(method==='demo'&&!active)fillForm({...freshValues(),product:'',sale:'',grams:0,hours:0,minutes:0});
+  if(usingSampleName||!$('product').value.trim()||prior?.autoName===$('product').value){
+    $('product').value=cleanText(name,72)||'3D baskı';
+  }
+  const autoName=$('product').value===cleanText(name,72)?$('product').value:null;
+  modelState={data,options:p,thumbnail,autoName};
+  modelRecord={format:data.format,label,cc:r.cc};
+  photoData=photoMeta=null;usingSampleName=false;method='model';dirty=true;
+  priceMode=p.rateMode;profile={density:p.density,speed:p.speed};
+  $('material').value=p.material;$('price').value=tr(p.price);
+  $('grams').value=tr(r.weight);$('hours').value=Math.floor(r.time/60);$('minutes').value=r.time%60;
+  setMode('model');closeDialog();refresh();
+  $('printInfo').scrollIntoView({behavior:'smooth',block:'nearest'});
+  notify('Model aktarıldı · '+tr(r.weight)+' g · '+duration(r.time));
+}
+

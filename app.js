@@ -57,12 +57,12 @@ function ask(title,message,primary,action){
   on('cancel',closeDialog);on('agree',()=>{closeDialog();action()});
 }
 const materialList={
-  PLA:[800,1.24,18,'#f88330'], 'PLA+':[880,1.24,18,'#ef5c53'],PETG:[900,1.27,16,'#27a574'],
-  ABS:[850,1.04,19,'#60728c'],ASA:[1100,1.07,18,'#a776d8'],TPU:[1250,1.21,9,'#2a86ed'],
-  'Naylon':[1500,1.14,14,'#dfb656'],'Özel':[800,1.2,16,'#374255']
+  PLA:[currentRate('PLA')||0,1.24,18,'#f88330'], 'PLA+':[currentRate('PLA+')||0,1.24,18,'#ef5c53'],PETG:[currentRate('PETG')||0,1.27,16,'#27a574'],
+  ABS:[currentRate('ABS')||0,1.04,19,'#60728c'],ASA:[currentRate('ASA')||0,1.07,18,'#a776d8'],TPU:[currentRate('TPU')||0,1.21,9,'#2a86ed'],
+  'Naylon':[currentRate('Naylon')||0,1.14,14,'#dfb656'],'Özel':[0,1.2,16,'#374255']
 };
 const sample={product:'Spiral vazo',material:'PLA',qty:1,grams:320,hours:18,minutes:0,
-  price:800,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,pack:40,setup:0,margin:30,tax:20,sale:'',speed:18,density:1.24};
+  price:currentRate('PLA')||0,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,pack:40,setup:0,margin:30,tax:20,sale:'',speed:18,density:1.24};
 const specs={
   price:['Filament fiyatı','₺/kg'],grams:['Filament miktarı','g','/ adet'],qty:['Baskı adedi',''],hours:['Saat','sa'],minutes:['Dakika','dk'],
   watts:['Ortalama güç','W'],kwh:['Elektrik fiyatı','₺/kWh'],machine:['Makine gideri','₺/sa'],failure:['Başarısız baskı oranı','%'],
@@ -80,7 +80,7 @@ function spec(key,prefix=''){const [l,u,e]=specs[key];return field(prefix+key,l,
 const exampleImg=$('vase').getAttribute('src');
 const materialOptions=Object.keys(materialList).map(k=>'<option>'+esc(k)+'</option>').join('');
 const storeKeys={settings:'taisoft.3d.pref.1',records:'taisoft.3d.records.1'};
-const defaultConfig=()=>({company:'Tai_Soft',contact:'',values:{...sample},materials:Object.fromEntries(Object.entries(materialList).map(([k,a])=>[k,a.slice(0,3)]))});
+const defaultConfig=()=>({company:'Tai_Soft',contact:'',values:{...sample},auto:Object.fromEntries(Object.keys(materialList).map(k=>[k,k!=='Özel'])),materials:Object.fromEntries(Object.entries(materialList).map(([k,a])=>[k,a.slice(0,3)]))});
 function readStorage(key,fallback){
   try{const value=JSON.parse(localStorage.getItem(storeKeys[key]));return value??fallback}catch{return fallback}
 }
@@ -101,6 +101,8 @@ function sanitizeSettings(c){
     const [price,density,speed]=c.materials[key];
     if(TSCore.invalid({...sample,price,density,speed}))throw Error('Geçersiz filament ayarı');
     normalized.materials[key]=[price,density,speed];
+    const old={PLA:800,'PLA+':880,PETG:900,ABS:850,ASA:1100,TPU:1250,Naylon:1500};
+    normalized.auto[key]=key!=='Özel'&&(typeof c.auto?.[key]==='boolean'?c.auto[key]:price===old[key]);
   }
   return normalized;
 }
@@ -108,12 +110,13 @@ function safeRecord(r){
   if(typeof r.id!=='string'||!/^TS-[A-Z0-9-]{4,30}$/.test(r.id)||!Number.isSafeInteger(r.created)||!Number.isFinite(new Date(r.created).getTime()))throw Error('Geçersiz teklif');
   if(r.actual!==null&&(!Number.isFinite(r.actual)||r.actual<0||r.actual>1e12))throw Error('Geçersiz maliyet');
   return {id:r.id,created:r.created,data:sanitizeData(r.data),actual:r.actual,customer:cleanText(r.customer,65),note:cleanText(r.note,350),
-    company:cleanText(r.company,55),contact:cleanText(r.contact,65),method:['manual','estimate','ocr','demo'].includes(r.method)?r.method:'manual'};
+    company:cleanText(r.company,55),contact:cleanText(r.contact,65),model:r.method==='model'?safeModelInfo(r.model):null,method:['manual','estimate','ocr','demo','model'].includes(r.method)?r.method:'manual'};
 }
 let settings=defaultConfig(),records=[],settingsDraft,settingsMaterial;
 try{settings=sanitizeSettings(readStorage('settings',settings));records=readStorage('records',[]).map(safeRecord)}
 catch{notify('Bazı kayıtlar açılamadı. Geçerli bir yedek kullanın.')}
 let method='demo',mode='photo',dirty=false,active=null,photoData=null,photoMeta=null,profile={density:1.24,speed:18};
+let usingSampleName=false;
 const getData=()=>{
   const data={...profile,product:$('product').value.trim(),material:$('material').value};
   for(const key of Object.keys(limits)){
@@ -125,38 +128,58 @@ const getData=()=>{
 function setMode(m,focus=false){
   mode=m;
   all('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.mode===m?'true':'false'));
-  const isOCR=m==='ocr';
+  const isOCR=m==='ocr',isModel=m==='model';
   $('sourceBody').hidden=m==='manual';$('manualText').hidden=m!=='manual';
   document.querySelector('.ocr-art').hidden=!isOCR;
   set('sourceTitle',isOCR?'Ekrandan bilgileri oku':'Fotoğraftan hesapla');
-  set('sourceDesc',isOCR?'Dilimleyici özetini yükleyin. Filament miktarını ve baskı süresini okuyalım.':'Ürünü karşıdan çekin ve yüksekliğini girin. Gramajı ve baskı süresini tahmin edelim.');
-  $('upload').innerHTML=icon('upload')+'Yükle';
+  set('sourceDesc',isOCR?'Dilimleyici özetini yükleyin. Filament miktarını ve baskı süresini okuyalım.':'Fotoğrafta baskıyı seçin ve yüksekliğini girin. Gramajı, süreyi ve satış fiyatını görün.');
+  $('take').hidden=!['photo','ocr'].includes(m);
+  $('sampleModel').hidden=!isModel;
+  $('upload').className='btn '+(isModel?'primary':'border');
+  $('upload').innerHTML=icon('upload')+(isModel?'Model yükle':'Yükle');
+  if(isModel){
+    set('sourceTitle','3D modelden hesapla');
+    set('sourceDesc','STL veya 3MF dosyanızı seçin. Ölçüleri, gramajı ve fiyatı inceleyin. En fazla 48 MB.');
+  }
   showMediaThumbnail();
   if(m==='manual'&&focus)$('grams').focus({preventScroll:true});
 }
-function fillForm(d,type='manual',record=null){
+function fillForm(d,type='manual',record=null,info=record?.model){
   for(const key of Object.keys(limits))if($(key))$(key).value=tr(d[key]);
   $('product').value=d.product;$('material').value=d.material;
+  usingSampleName=type==='demo'&&!record;
   profile={density:d.density,speed:d.speed};method=type;dirty=false;active=record;
-  photoData=null;photoMeta=null;setMode(type==='ocr'?'ocr':'photo');refresh();
+  priceMode=record?'saved':type==='demo'?'auto':rateMode(d.material);
+  modelState=null;modelRecord=type==='model'?safeModelInfo(info):null;
+  photoData=null;photoMeta=null;setMode(type==='model'?'model':type==='ocr'?'ocr':'photo');refresh();
 }
 function newForm(){
-  const start=()=>{fillForm({...settings.values,product:'',qty:1,grams:'',hours:0,minutes:0,sale:''});
+  const start=()=>{fillForm({...freshValues(),product:'',qty:1,grams:'',hours:0,minutes:0,sale:''});
     if(location.hash!=='#hesapla')location.hash='hesapla';window.scrollTo({top:0});};
   if(dirty)ask('Yeni hesap','Kaydedilmemiş değişiklikleriniz silinsin mi?','Yeni hesap aç',start);else start();
 }
 function loadDemo(){
-  const start=()=>{fillForm(sample,'demo');window.scrollTo({top:0,behavior:'smooth'})};
+  const start=()=>{fillForm(spiralExample(),'demo');window.scrollTo({top:0,behavior:'smooth'})};
   if(dirty) ask('Örnek hesap','Değişikliklerinizin yerine spiral vazonun örnek değerleri yüklensin mi?','Örneği yükle',start);
-  else if(method==='demo')showDialog('Spiral vazo örneği','<p>320 g filament ve 18 saatlik örnek baskı için tahmini maliyet 739,44 ₺, %30 hedef marj ve %20 örnek KDV ile satış fiyatı 1.267,62 ₺ olur.</p><p class="hint">Yeni hesap ile başlayın veya buradaki değerleri değiştirin. Kendi fiyatlarınızı Ayarlar bölümünden düzenleyebilirsiniz.</p><button class="btn primary wide" id="demoNew">Yeni hesap aç</button>');
+  else if(method==='demo')showDialog('Spiral vazo örneği','<p>320 g ve 18 saatlik baskının örnek tutarı seçili PLA fiyatıyla hesaplanır. Güncel örnekte maliyet '+esc($('cost').textContent)+', satış tutarı '+esc($('amount').textContent)+'.</p><p class="hint">Yeni hesap ile başlayın veya buradaki değerleri değiştirin. Kendi fiyatlarınızı Ayarlar bölümünden düzenleyebilirsiniz.</p><button class="btn primary wide" id="demoNew">Yeni hesap aç</button>');
   else start();
   if($('demoNew'))on('demoNew',()=>{closeDialog();newForm()});
 }
 function showMediaThumbnail(){
+  $('meshSymbol').hidden=true;
+  if(mode==='model'){
+    if(method==='model'&&!modelState){
+      $('vase').hidden=true;document.querySelector('.vase-shadow').hidden=true;
+      document.querySelector('.ocr-art').hidden=true;$('meshSymbol').hidden=false;
+      return;
+    }
+    return showModelImage();
+  }
+  $('vase').classList.remove('model-photo');
   const same=(method==='estimate'&&mode==='photo'||method==='ocr'&&mode==='ocr')&&photoData;
   const img=$('vase'),art=document.querySelector('.ocr-art');
   img.hidden=!same&&mode==='ocr';art.hidden=!!same||mode!=='ocr';
-  const src=same||exampleImg;
+  const src=same&&method==='estimate'?photoMeta?.thumbnail||same:same||exampleImg;
   if(img.getAttribute('src')!==src)img.src=src;
   img.alt=same?'Seçilen görüntü':'Turuncu spiral vazo örneği';
   img.classList.toggle('user-photo',!!same);
@@ -166,6 +189,13 @@ function updateSource(){
   showMediaThumbnail();
   const demo=method==='demo', src=$('sourceStatus');
   $('demo').innerHTML=demo?icon('info')+'Örnek veriler':icon('rotate-ccw')+'Örneği yükle';
+  if(method==='model'){
+    src.hidden=false;
+    src.innerHTML='<span>'+esc(modelRecord?.label||'Model tahmini')+(modelState?'':' · Dosya saklanmadı.')+'</span>'+
+      (modelState?'<button id="recheck">Tekrar incele</button>':'');
+    if(modelState)on('recheck',()=>modelDialog(modelState.data,modelState));
+    return;
+  }
   src.hidden=!['estimate','ocr'].includes(method);
   if(!src.hidden){
     src.innerHTML='<span>'+(method==='estimate'?'Fotoğraf tahmini · Ölçü ve ayarları kontrol edin.':'Ekran görüntüsünden aktarıldı.')+'</span>'+
@@ -181,7 +211,7 @@ function validationMessage(key){
 }
 function refresh(){
   const d=getData(), r=calculate(d),err=r.error;
-  updateSource();
+  updateSource();showRate();
   document.querySelector('.material-dot').style.background=materialList[d.material][3];
   all('#hesapla input.bad').forEach(el=>{el.classList.remove('bad');el.removeAttribute('aria-invalid')});
   $('decrease').disabled=!(d.qty>1);$('increase').disabled=d.qty>=9999;
@@ -206,9 +236,19 @@ function refresh(){
   }).join('');
 }
 function edited(key){
+  if(key==='product')usingSampleName=false;
+  if(key==='price')priceMode='manual';
   if(key==='material'){
-    const [price,density,speed]=settings.materials[$('material').value];
+    const [price,density,speed]=materialProfile($('material').value);priceMode=rateMode($('material').value);
     $('price').value=tr(price);profile={density,speed};
+    if(method==='model'&&modelRecord){
+      const r=TSGeometry.usage(modelRecord.cc,density,speed);
+      $('grams').value=r?tr(r.weight):'';
+      $('hours').value=r?Math.floor(r.time/60):'';
+      $('minutes').value=r?r.time%60:'';
+      dirty=true;refresh();
+      notify(r?'Gramaj ve süre seçilen filamente göre güncellendi.':'Bu ayarla modelin ağırlığı veya süresi sınırı aşıyor.');return;
+    }
     if(method==='estimate'&&photoData&&photoMeta){
       const remembered={...photoMeta,density,speed,material:$('material').value,price};
       const recalculated=TSCore.estimate(photoMeta.shape,remembered);
@@ -223,7 +263,7 @@ function edited(key){
     }
   }
   if(method==='demo'||['grams','hours','minutes'].includes(key)){
-    method='manual';
+    method='manual';modelState=modelRecord=null;
     photoData=null;photoMeta=null;
   }
   dirty=true;refresh();
@@ -231,13 +271,14 @@ function edited(key){
 function applyReading(dataURL,type,grams,minutes,meta=null){
   const isDemo=method==='demo';
   if(isDemo&&!active){
-    fillForm({...settings.values,product:'',sale:'',grams:0,minutes:0,hours:0});
+    fillForm({...freshValues(),product:'',sale:'',grams:0,minutes:0,hours:0});
   }
-  if(!$('product').value.trim())$('product').value=type==='estimate'?'3D baskı':'Dilimlenmiş model';
+  if(usingSampleName||!$('product').value.trim())$('product').value=type==='estimate'?'3D baskı':'Dilimlenmiş model';
+  usingSampleName=false;
   $('grams').value=tr(grams);$('hours').value=Math.floor(minutes/60);$('minutes').value=minutes%60;
-  photoData=dataURL;photoMeta=meta;method=type;dirty=true;
+  modelState=modelRecord=null;photoData=dataURL;photoMeta=meta;method=type;dirty=true;
   if(meta){
-    profile={density:meta.density,speed:meta.speed};
+    profile={density:meta.density,speed:meta.speed};priceMode=meta.rateMode||'manual';
     $('material').value=meta.material;$('price').value=tr(meta.price);
   }
   setMode(type==='estimate'?'photo':'ocr');closeDialog();refresh();
@@ -248,7 +289,7 @@ function currentRecord(){
   const d=getData();
   if(calculate(d).error)return null;
   return {id:active?.id||'TS-'+Date.now().toString(36).toUpperCase()+'-'+Math.floor(Math.random()*900+100),
-    created:active?.created||Date.now(),data:{...d,product:d.product||'3D baskı'},method,
+    created:active?.created||Date.now(),data:{...d,product:d.product||'3D baskı'},method,model:method==='model'?modelRecord:null,
     actual:active?.actual??null,customer:active?.customer||'',note:active?.note||'',
     company:active?.company||settings.company,contact:active?.contact??settings.contact};
 }
@@ -256,7 +297,9 @@ function persist(record){
   const safe=safeRecord(record);
   const updated=[safe,...records.filter(r=>r.id!==safe.id)];
   if(!saveStorage('records',updated))return false;
-  records=updated;active=safe;dirty=false;refresh();renderRecords();return true;
+  records=updated;active=safe;dirty=false;priceMode='saved';usingSampleName=false;
+  $('price').value=tr(safe.data.price);
+  refresh();renderRecords();return true;
 }
 function storeCurrent(){
   const rec=currentRecord();if(rec&&persist(rec))notify('Teklif bu cihazda kaydedildi. '+rec.id);
@@ -278,7 +321,7 @@ function offerDialog(){
     '<label class="field full">Teklif notu<textarea id="note" maxlength="350" placeholder="Teslim süresi, ödeme koşulları veya renk…">'+esc(rec.note)+'</textarea></label></div>'+
     '<div id="actualBox">'+field('actual','Gerçek toplam maliyet','₺',rec.actual??'','KDV hariç','Baskı tamamlanınca girin')+
     '<div class="line"><span>Gerçekleşen kâr</span><b id="realProfit">—</b></div></div>'+
-    '<p class="hint">Müşteri PDF’sinde maliyetler ve kâr gösterilmez.'+(rec.method==='estimate'?' Fotoğraf tahmini olduğu belirtilir.':'')+'</p>'+
+    '<p class="hint">Müşteri PDF’sinde maliyetler ve kâr gösterilmez.'+(rec.method==='estimate'?' Fotoğraf tahmini olduğu belirtilir.':rec.method==='model'?' Modelden hesaplanan fiyatın ön tahmin olduğu belirtilir.':'')+'</p>'+
     '<div class="buttons"><button class="btn border" id="commitOffer">'+icon('save')+'Kaydet</button><button class="btn primary" id="commitPDF">'+icon('file-down')+'Kaydet ve PDF indir</button></div>');
   const read=()=>{
     const raw=$('actual').value.trim(),a=number(raw),ok=!raw||Number.isFinite(a)&&a>=0&&a<=1e12;
@@ -322,8 +365,8 @@ function handleRecord(e){
   }
   if(act==='pdf'){toPDF(r,btn);return}
   const open=()=>{
-    fillForm(r.data,r.method,act==='copy'?null:r);
-    if(act==='copy'){active={...r,...currentRecord(),customer:r.customer,note:r.note,actual:null};dirty=true;refresh()}
+    fillForm(r.data,r.method,act==='copy'?null:r,r.model);
+    if(act==='copy'){priceMode='saved';active={...r,...currentRecord(),customer:r.customer,note:r.note,actual:null};dirty=true;refresh()}
     location.hash='hesapla';route();
     if(act==='actual')offerDialog();else notify(act==='copy'?'Yeni kopya açıldı.':'Teklif düzenlemeye açıldı.');
   };
@@ -334,17 +377,20 @@ function showSettings(config){
   $('company').value=config.company;$('contact').value=config.contact;
   $('prefmaterial').value=settingsMaterial;
   templateKeys.forEach(k=>$('pref'+k).value=tr(config.values[k]));
+  ['price','density','speed'].forEach((k,i)=>$('pref'+k).value=tr(settingsDraft.materials[settingsMaterial][i]));
+  prefToggle();
 }
 function saveMaterialInputs(){
   const vals=['price','density','speed'].map(k=>val('pref'+k));
   const bad=TSCore.invalid({...sample,price:vals[0],density:vals[1],speed:vals[2]});
   if(bad){$('pref'+bad).focus();notify(validationMessage(bad));return false}
-  settingsDraft.materials[settingsMaterial]=vals;return true;
+  settingsDraft.materials[settingsMaterial]=vals;settingsDraft.auto[settingsMaterial]=$('follow').checked;return true;
 }
 function changeMaterial(){
   if(!saveMaterialInputs()){$('prefmaterial').value=settingsMaterial;return}
   settingsMaterial=$('prefmaterial').value;
   ['price','density','speed'].forEach((k,i)=>$('pref'+k).value=tr(settingsDraft.materials[settingsMaterial][i]));
+  prefToggle();
 }
 function saveSettings(){
   if(!saveMaterialInputs())return;
@@ -375,7 +421,8 @@ async function importData(file){
   }catch{notify('Yedek dosyası açılamadı. Geçerli bir Tai_Soft 3D JSON yedeği seçin.')}
 }
 function guide(){
-  showDialog('Kullanım rehberi','<div class="help"><h3>Ürün fotoğrafı</h3><p>Tek ürünü düz, kontrast bir fon önünde tam karşıdan çekin. Gerçek yüksekliğini milimetre olarak yazın. Renkli sınırı kontrol edin. Dilerseniz fotoğrafta bir dikdörtgen çizip alanı daraltın. Formu, duvar kalınlığını, dolguyu ve yazıcı hızını seçin.</p>'+
+  showDialog('Kullanım rehberi','<div class="help"><h3>Ürün fotoğrafı</h3><p>Baskıya dokunun. Nesneler birleşiyorsa Renk veya Çiz ile ayırın. Ekle ve Sil ile düzeltip Sadece seçim görünümünde kontrol edin. Bilinen yüksekliği mm olarak girin. Yalnız seçili pikseller ölçüme alınır.</p><h3>Filament fiyatları</h3><p>Fiyatlar menüsünden stoklu tek makara fiyatlarını karşılaştırın. Belirli bir ürünü seçin veya birim fiyatı elle girin. Otomatik tutar en düşük izlenen stoklu üründen gelir. Eski teklifler fiyat değişiminden etkilenmez.</p>'+
+    '<h3>STL ve 3MF modelleri</h3><p>STL / 3MF sekmesinden model yükleyin veya dosyayı üst panele bırakın. STL birimini doğrulayın. Çok parçalı 3MF dosyasında tek bir parça veya tüm seti seçebilirsiniz. Modeli döndürmek için sürükleyin. Duvarı, doluluğu, destek payını ve tüketim hızını kontrol edip Hesaba aktar düğmesini kullanın. Ön tahmini dilimleyiciyle doğrulayın. Model dosyası saklanmaz.</p>'+
     '<h3>Dilimleyici ekranı</h3><p>Toplam gramajı ve süreyi gösteren ekranı seçin. Okuma için özeti kırpmanız yararlı olur. Türkçe veya İngilizce değerleri kontrol edip aktarın.</p>'+
     '<h3>Elle giriş ve maliyetler</h3><p>Destekler dahil tek parçanın filamentini ve süresini yazın. Ondalıklar için virgül veya nokta kullanın. Binlik ayırıcı girmeyin. Fire karşılığı, tekrarlanan üretim maliyetinin başarı oranına bölünmesiyle bulunur.</p>'+
     '<h3>Teklif ve gerçek kâr</h3><p>Teklif oluştur ile müşteriyi ve teslim koşullarını ekleyin. Baskı tamamlandığında Tekliflerim bölümünden gerçek toplam maliyeti girin. Kâr, KDV hariç satıştan maliyet düşülerek hesaplanır.</p>'+
@@ -407,9 +454,10 @@ function init(){
   $('expenseFields').innerHTML=expenseKeys.map(k=>spec(k)).join('');
   $('sellFields').innerHTML=spec('margin')+spec('tax');
   $('defaults').innerHTML='<label class="field">Filament türü<select id="prefmaterial">'+materialOptions+'</select></label>'+templateKeys.map(k=>spec(k,'pref')).join('');
+  $('prefprice').closest('label').insertAdjacentHTML('afterend','<div class="pref-auto full"><label><input type="checkbox" id="follow"> Stoklu en düşük fiyatı izle</label><span id="prefRate"></span></div>');
   $('prefmaterial').onchange=changeMaterial;
-  showSettings(settings);fillForm(sample,'demo');
-  if(readStorage('settings',null))fillForm({...settings.values,product:'',grams:'',hours:0,minutes:0},'manual');
+  showSettings(settings);fillForm(spiralExample(),'demo');
+  if(readStorage('settings',null))fillForm({...freshValues(),product:'',grams:'',hours:0,minutes:0},'manual');
   all('#hesapla input:not([type=file]),#hesapla select').forEach(el=>el.addEventListener('input',()=>edited(el.id)));
   all('[data-mode]').forEach(btn=>btn.onclick=()=>setMode(btn.dataset.mode,true));
   for(const [id,n] of [['increase',1],['decrease',-1]])on(id,()=>{$('qty').value=Math.min(9999,Math.max(1,Math.floor(val('qty')||0)+n));edited('qty')});
@@ -424,7 +472,7 @@ function init(){
   if(window.IntersectionObserver)new IntersectionObserver(entries=>{$('jump').hidden=entries[0].isIntersecting},{threshold:0.1}).observe($('summary'));
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)$('install').hidden=true;
   if(window.TSFiles)$('install').innerHTML=icon('smartphone')+'<span>Kurulum</span>';
-  initMedia();window.addEventListener('hashchange',route);route();
+  startRates();initMedia();initModels();window.addEventListener('hashchange',route);route();
   if('serviceWorker' in navigator&&!window.TSFiles&&/^https?:$/.test(location.protocol)){
     navigator.serviceWorker.register('./sw.js',{scope:'./'}).catch(()=>notify('Çevrimdışı önbellek oluşturulamadı. İnternetle kullanabilirsiniz.'));
   }

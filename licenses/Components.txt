@@ -38,3 +38,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Offline 3MF reader: assets/model/reader.js is a browser bundle of fflate 0.8.2
+(MIT), saxes 6.0.0 (ISC) and xmlchars 2.2.0 (MIT). See their separate notices.
+To reproduce it in a temporary npm directory install these exact versions
+and esbuild 0.25.12. Write the following line to vendor.mjs
+export { SaxesParser } from "saxes"; export { inflateSync } from "fflate";
+Build with
+npx esbuild vendor.mjs --bundle --minify --format=iife --global-name=TSReader --target=es2019 --footer:js='if(typeof module!=="undefined")module.exports=TSReader;' --outfile=reader.js

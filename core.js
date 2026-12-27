@@ -84,65 +84,15 @@ const TSCore = (() => {
     return {weight,time};
   }
 
-  // Ön plandaki en büyük bağlı bileşen. Varsayılan arka plan kenar piksellerinin medyanıdır.
-  function segment(pixels,w,h,sensitivity,box) {
-    const [left,top,right,bottom]=box||[0,0,w,h], count=w*h;
-    const samples=[[],[],[]];
-    for(let y=0;y<h;y+=2)for(let x=0;x<w;x+=2){
-      if(x>w*.025&&x<w*.975&&y>h*.025&&y<h*.975) continue;
-      for(let k=0;k<3;k++) samples[k].push(pixels[4*(y*w+x)+k]);
-    }
-    const bg=samples.map(a=>a.sort((a,b)=>a-b)[a.length>>1]);
-    const mask=new Uint8Array(count),todo=new Int32Array(count);
-    const limit=3*sensitivity*sensitivity;
-    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++){
-      const i=y*w+x,j=i*4;
-      if((pixels[j]-bg[0])**2+(pixels[j+1]-bg[1])**2+(pixels[j+2]-bg[2])**2>limit)mask[i]=1;
-    }
-    let best=null,high=0;
-    for(let i=0;i<count;i++){
-      if(mask[i]!==1)continue;
-      let head=0,tail=1,sx=0,sy=0;
-      mask[i]=2;todo[0]=i;
-      const add=j=>{if(mask[j]===1){mask[j]=2;todo[tail++]=j}};
-      while(head<tail){
-        const j=todo[head++],x=j%w,y=j/w|0;
-        sx+=x;sy+=y;
-        if(x) add(j-1); if(x<w-1) add(j+1); if(y) add(j-w); if(y<h-1) add(j+w);
-      }
-      const score=tail*(1-0.8*Math.hypot(sx/tail/w-.5,sy/tail/h-.5));
-      if(score>high){high=score;best=todo.slice(0,tail)}
-    }
-    if(!best||best.length<Math.max(30,(right-left)*(bottom-top)*.003))return null;
-    mask.fill(0);
-    let x0=w,x1=-1,y0=h,y1=-1;
-    for(const i of best){
-      mask[i]=1;
-      const x=i%w,y=i/w|0;
-      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
-    }
-    let edgeX=0,edgeY=0;
-    const spans=[];
-    for(let y=y0;y<=y1;y++){
-      let a=w,b=-1;
-      for(let x=x0;x<=x1;x++){
-        const i=y*w+x;if(!mask[i])continue;
-        a=Math.min(a,x);b=Math.max(b,x);
-        if(!x||!mask[i-1])edgeY++;
-        if(x===w-1||!mask[i+1])edgeY++;
-        if(!y||!mask[i-w])edgeX++;
-        if(y===h-1||!mask[i+w])edgeX++;
-      }
-      spans.push(Math.max(0,b-a+1));
-    }
-    return {mask,box:[x0,y0,x1+1,y1+1],pxWidth:x1+1-x0,pxHeight:y1+1-y0,area:best.length,spans,edgeX,edgeY,
-      clipped:!box&&(x0<2||y0<2||x1>w-3||y1>h-3)};
+  const masks=typeof module!=='undefined'&&module.exports?require('./mask.js'):TSMask;
+  function segment(pixels,w,h,sensitivity,box,seed=null){
+    return masks.detect(pixels,w,h,sensitivity,box,seed,'select',true).shape||null;
   }
 
   // mm, mm³, g/cm³, g/saat. Derinlik ve dolgu fotoğraftan ölçülemez.
   function estimate(shape,{height,width,depth,kind,wall,fill,density,speed}){
-    if(!shape||![height,width,wall,density,speed].every(n=>n>0&&Number.isFinite(n))||
-       height>5000||width>5000||wall>100||density>10||speed>5000||
+    if(!['round','vase','prism'].includes(kind)||!shape||![height,width,wall,density,speed].every(n=>n>0&&Number.isFinite(n))||
+       height>5000||width>5000||wall>100||density<.1||density>10||speed<.1||speed>5000||
        (kind==='prism'&&!(depth>0&&depth<=5000))||
        (kind!=='vase'&&!(fill>=0&&fill<=100)))return null;
     const sx=width/shape.pxWidth,sy=height/shape.pxHeight;
