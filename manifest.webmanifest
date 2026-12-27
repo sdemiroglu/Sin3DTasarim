@@ -1,0 +1,17 @@
+{
+  "id":"./",
+  "name":"Tai_Soft 3D Baskı Hesaplayıcı",
+  "short_name":"Tai_Soft 3D",
+  "description":"3D baskı fotoğrafından tahmin, dilimleyici ekranı okuma ve PDF fiyat teklifi.",
+  "lang":"tr-TR",
+  "start_url":"./",
+  "scope":"./",
+  "display":"standalone",
+  "theme_color":"#ffffff",
+  "background_color":"#f5f7fb",
+  "categories":["business","utilities"],
+  "icons":[
+    {"src":"assets/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"assets/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"}
+  ]
+}

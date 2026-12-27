@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Tai_Soft ile fotoğraftan 3D baskı maliyetini tahmin edin, dilimleyici ekranını okuyun ve PDF fiyat teklifi hazırlayın.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tai_Soft 3D">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-180.png">
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+ <div class="wrap top-inner">
+  <a class="brand" href="#hesapla" aria-label="Tai_Soft ana sayfa"><img src="assets/taisoft.webp" alt="" width="49" height="49">Tai_Soft</a>
+  <nav aria-label="Ana menü">
+    <a href="#hesapla" aria-current="page"><i data-ico="calculator"></i>Hesaplayıcı</a>
+    <a href="#teklifler"><i data-ico="files"></i>Tekliflerim</a>
+    <a href="#ayarlar"><i data-ico="settings"></i>Ayarlar</a>
+  </nav>
+  <div class="header-actions">
+   <button id="install" class="btn border small"><i data-ico="download"></i><span>Uygulamayı yükle</span></button>
+   <button id="help" class="iconbtn" aria-label="Kullanım rehberi" title="Kullanım rehberi"><i data-ico="circle-help"></i></button>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <section id="hesapla">
+  <div class="page-title"><div><h1>3D Baskı Hesaplayıcı</h1><p>Baskı maliyetinizi hesaplayın ve müşterinize fiyat teklifi hazırlayın.</p></div>
+    <button class="btn border new" id="new"><i data-ico="plus"></i>Yeni hesap</button>
+  </div>
+  <div class="columns">
+   <div class="input-column">
+    <section class="card source" id="drop">
+     <div class="modes" role="group" aria-label="Baskı bilgilerini alma yöntemi">
+      <button data-mode="photo" aria-pressed="true"><i data-ico="camera"></i>Ürün fotoğrafı</button>
+      <button data-mode="ocr" aria-pressed="false"><i data-ico="scan-text"></i>Ekran görüntüsü</button>
+      <button data-mode="manual" aria-pressed="false"><i data-ico="pencil-line"></i>Elle giriş</button>
+     </div>
+     <div id="sourceBody" class="hero">
+      <div class="illustration" id="illustration">
+       <div class="scanbox">
+        <div class="vase-shadow"></div>
+        <img id="vase" alt="Turuncu spiral vazo örneği" src="assets/spiral.webp">
+        <div class="ocr-art" hidden><b>Filament</b><strong>320 g</strong><b>Süre</b><strong>18 sa</strong></div>
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+       </div>
+      </div>
+      <div class="hero-content">
+       <h2 id="sourceTitle">Fotoğraftan hesapla</h2>
+       <p id="sourceDesc">Ürünü karşıdan çekin ve yüksekliğini girin. Gramajı ve baskı süresini tahmin edelim.</p>
+       <div class="buttons">
+        <button class="btn primary" id="take"><i data-ico="camera"></i>Fotoğraf çek</button>
+        <button class="btn border" id="upload"><i data-ico="upload"></i>Yükle</button>
+       </div>
+      </div>
+     </div>
+     <div id="manualText" hidden>Bir parça için filament miktarını ve baskı süresini aşağıya girin.</div>
+     <input type="file" hidden accept="image/*" id="selectFile">
+     <input type="file" hidden accept="image/*" capture="environment" id="captureFile">
+     <div class="source-status" id="sourceStatus" hidden></div>
+    </section>
+
+    <section class="card panel" id="printInfo">
+     <div class="panel-head"><h2><i data-ico="box"></i>Baskı bilgileri</h2><button id="demo" class="tag"><i data-ico="info"></i>Örnek veriler</button></div>
+     <div class="grid inputs" id="mainFields">
+      <label class="field">Ürün adı<input id="product" type="text" placeholder="Ürün adını girin" maxlength="72" autocomplete="off"></label>
+      <label class="field">Baskı adedi<span class="control counter"><button id="decrease" aria-label="Adedi azalt"><i data-ico="minus"></i></button><input aria-label="Baskı adedi" inputmode="numeric" id="qty" maxlength="4"><button id="increase" aria-label="Adedi artır"><i data-ico="plus"></i></button></span></label>
+      <label class="field">Filament türü<span class="control material"><span class="material-dot"></span><select id="material" aria-label="Filament türü"></select><i data-ico="chevron-down"></i></span></label>
+      <div id="priceSlot"></div>
+      <div id="gramsSlot"></div>
+      <div class="field"><span>Baskı süresi <small>/ adet</small></span><div class="duration"><label class="control"><input id="hours" aria-label="Saat" inputmode="numeric" maxlength="5"><span>sa</span></label><label class="control"><input id="minutes" aria-label="Dakika" inputmode="numeric" maxlength="2"><span>dk</span></label></div></div>
+     </div>
+    </section>
+    <details class="card panel" id="costs">
+     <summary><h2><i data-ico="sliders-horizontal"></i>Üretim giderleri</h2><i data-ico="chevron-down"></i></summary>
+     <div id="expenseFields" class="grid inputs"></div>
+     <p class="hint">Fire payı, başarısız baskıların filament, elektrik ve makine giderini karşılar. Hazırlık bedeli sipariş başına bir kez eklenir.</p>
+    </details>
+    <section class="card panel" id="pricing">
+     <div class="panel-head"><h2><i data-ico="chart-no-axes-combined"></i>Satış ayarları</h2></div>
+     <div id="sellFields" class="grid inputs"></div>
+     <p class="hint">Kâr marjı, KDV hariç satış tutarının yüzdesidir. Geçerli KDV oranını siz belirleyin.</p>
+     <div class="compare"><div id="saleSlot"></div><div id="compareResult"></div></div>
+    </section>
+   </div>
+   <aside class="results">
+    <section class="card summary" id="summary">
+     <div class="blue">
+      <div class="line-art" aria-hidden="true"></div>
+      <div class="result-title">Önerilen satış fiyatı <span class="tax-tag" id="taxTag">KDV dahil</span></div>
+      <div class="amount" id="amount" aria-live="polite">—</div>
+      <div class="profit"><i data-ico="trending-up"></i>Tahmini kâr <strong id="profit">—</strong></div>
+     </div>
+     <div class="sum-body">
+      <div id="invalid" role="alert" hidden></div>
+      <div id="breakdown">
+       <div class="panel-head"><h2>Maliyet dağılımı</h2><span id="quantity">1 adet</span></div>
+       <div class="bar" id="bar" aria-hidden="true"></div>
+       <div id="rows"></div>
+       <div class="line total"><b>Toplam maliyet</b><b id="cost">—</b></div>
+       <div class="line" id="unitRow" hidden><span>Birim satış fiyatı</span><b id="unit">—</b></div>
+       <div class="line"><span>KDV hariç satış</span><b id="net">—</b></div>
+       <div class="line"><span id="taxName">KDV</span><b id="taxValue">—</b></div>
+      </div>
+      <button class="btn primary wide" id="offer"><i data-ico="file-text"></i>Teklif oluştur<i data-ico="arrow-right"></i></button>
+      <div class="action-pair">
+       <button id="save" class="btn border"><i data-ico="save"></i>Kaydet</button>
+       <button id="pdf" class="btn border"><i data-ico="file-down"></i>PDF indir</button>
+      </div>
+     </div>
+    </section>
+    <details class="card panel counts">
+     <summary><h2><i data-ico="layers-3"></i>Adet karşılaştırması</h2><i data-ico="chevron-down"></i></summary>
+     <div id="tiers"></div><p class="hint">Sadece tek seferlik hazırlık maliyeti adetlere bölünür.</p>
+    </details>
+   </aside>
+  </div>
+  <button class="mobile-price" id="jump"><span>Satış fiyatı <strong id="mobileAmount">—</strong></span><span>Özeti gör <i data-ico="arrow-right"></i></span></button>
+ </section>
+ <section id="teklifler" hidden>
+  <div class="page-title"><div><h1>Tekliflerim</h1><p>Teklifler ve gerçekleşen maliyetler bu tarayıcıda saklanır.</p></div>
+  <button class="btn primary new" id="newOffer"><i data-ico="plus"></i>Yeni teklif</button></div>
+  <div class="history-tools"><label class="control"><i data-ico="search"></i><input id="search" type="search" placeholder="Ürün, müşteri veya teklif no ara" aria-label="Teklif ara"></label></div>
+  <div id="history"></div>
+ </section>
+ <section id="ayarlar" hidden>
+  <div class="page-title"><div><h1>Ayarlar</h1><p>Atölye bilgilerinizi ve yeni hesaplamalarda kullanılacak değerleri belirleyin.</p></div></div>
+  <div class="columns settings">
+   <div class="input-column">
+    <section class="card panel"><div class="panel-head"><h2><i data-ico="printer"></i>Atölye bilgileri</h2></div>
+     <div class="grid inputs"><label class="field">İşletme adı<input id="company" maxlength="55"></label><label class="field">İletişim<input id="contact" maxlength="65" placeholder="Telefon veya e-posta"></label></div>
+    </section>
+    <section class="card panel"><div class="panel-head"><h2><i data-ico="sliders-horizontal"></i>Varsayılan değerler</h2></div>
+      <div id="defaults" class="inputs grid"></div>
+      <p class="hint">İlk değerler örnek hesap içindir. Filament türünü seçip fiyatını, yoğunluğunu ve yazıcınızın ortalama tüketim hızını değiştirebilirsiniz.</p>
+    </section>
+   </div>
+   <div class="input-column">
+    <section class="card panel"><div class="panel-head"><h2><i data-ico="database"></i>Yerel kayıtlar</h2></div>
+     <p>Verileriniz otomatik olarak diğer cihazlara aktarılmaz. Tarayıcı verilerini silmeden önce yedek alın.</p>
+     <div class="buttons"><button class="btn border" id="backup"><i data-ico="download"></i>Yedekle</button><button class="btn border" id="restore"><i data-ico="upload"></i>İçe aktar</button></div>
+     <input type="file" id="backupFile" hidden accept=".json,application/json">
+    </section>
+    <section class="card panel"><div class="panel-head"><h2><i data-ico="settings-2"></i>Değişiklikler</h2></div>
+     <p>Kaydedilen ayarlar bir sonraki yeni hesapta kullanılır. Mevcut teklifleriniz korunur.</p>
+     <button class="btn primary wide" id="saveSettings"><i data-ico="save"></i>Ayarları kaydet</button>
+     <button class="btn text wide" id="restoreDefaults">Örnek değerleri getir</button>
+    </section>
+   </div>
+  </div>
+ </section>
+</main>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.0</span><span><i data-ico="lock-keyhole"></i> Fotoğraflar cihazınızda işlenir.</span></footer>
+<dialog id="modal" aria-labelledby="dialogTitle">
+ <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>
+ <div id="dialogBody"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Hesaplama için tarayıcınızın JavaScript özelliğini açın.</noscript>
+<script src="icons.js"></script>
+<script src="core.js"></script>
+<script src="media.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body></html>
