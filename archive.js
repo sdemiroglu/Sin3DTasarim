@@ -1,0 +1,326 @@
+'use strict';
+// Ağ bağlantısı olmadan çalışır. Liste okumaları ham dosyaları belleğe taşımaz.
+const ModelArchive=(()=>{
+  const tables=['models','files','posters'];
+  let pendingDB=null,rows=[],generation=0,limit=12,showList=false;
+  const processing=new Set();
+  let importing=false;
+  const dbName=()=> 'taisoft.3d.archive.1:'+(location.protocol==='file:'?'local':new URL('.',location.href).pathname);
+  const validFile=f=>/\.(stl|3mf)$/i.test(f.name.trim())&&f.size>0;
+  function database(){
+    if(!pendingDB)pendingDB=new Promise((resolve,reject)=>{
+      const request=indexedDB.open(dbName(),1);
+      request.onupgradeneeded=()=>{
+        const db=request.result;
+        db.createObjectStore('models',{keyPath:'id',autoIncrement:true});
+        db.createObjectStore('files');
+        db.createObjectStore('posters');
+      };
+      request.onerror=()=>reject(request.error);
+      request.onblocked=()=>reject(Error('Diğer Tai_Soft sekmelerini kapatıp yeniden deneyin.'));
+      request.onsuccess=()=>{
+        const db=request.result;
+        db.onversionchange=()=>{db.close();pendingDB=null};
+        db.onclose=()=>{pendingDB=null};
+        resolve(db);
+      };
+    }).catch(e=>{pendingDB=null;throw e});
+    return pendingDB;
+  }
+  async function transaction(names,mode,run){
+    const db=await database();
+    return new Promise((resolve,reject)=>{
+      const tx=db.transaction(names,mode);
+      let value,failure;
+      tx.oncomplete=()=>resolve(value);
+      tx.onabort=()=>reject(failure||tx.error||Error('Arşiv işlemi tamamlanamadı.'));
+      tx.onerror=e=>{failure=e.target.error};
+      const fail=e=>{failure=e;tx.abort()};
+      try{run(key=>tx.objectStore(key),v=>{value=v},fail)}catch(e){fail(e)}
+    });
+  }
+  function read(table,id){
+    return transaction([table],'readonly',(store,done)=>{
+      const req=id===undefined?store(table).getAll():store(table).get(id);
+      req.onsuccess=()=>done(req.result);
+    });
+  }
+  function insert(file){
+    const name=file.name.trim(),format=name.split('.').pop().toUpperCase();
+    const row={name,format,size:file.size,created:Date.now(),item:null,parts:null,error:''};
+    return transaction(['models','files'],'readwrite',(store,done,fail)=>{
+      const req=store('models').add(row);
+      req.onsuccess=()=>{
+        try{
+          row.id=req.result;
+          store('files').add(file.slice(0,file.size,'application/octet-stream'),row.id);
+          done(row);
+        }catch(e){fail(e)}
+      };
+    });
+  }
+  // Önizleme hesaplanırken silinmiş bir kaydı yeniden oluşturma.
+  function update(id,patch,poster){
+    return transaction(poster?['models','posters']:['models'],'readwrite',(store,done,fail)=>{
+      const req=store('models').get(id);
+      req.onsuccess=()=>{
+        try{
+          if(!req.result)throw Error('Bu kayıt artık arşivde yok.');
+          const row={...req.result,...patch};
+          store('models').put(row);
+          if(poster)store('posters').put(poster,id);
+          done(row);
+        }catch(e){fail(e)}
+      };
+    });
+  }
+  function remove(id){
+    return transaction(tables,'readwrite',store=>{for(const name of tables)store(name).delete(id)});
+  }
+  function storageError(e){
+    if(e?.name==='QuotaExceededError')return 'Arşivde yeterli boş alan yok. Dosyanızı saklayın ve cihazda yer açın.';
+    return 'Arşive erişilemedi. Tarayıcının site verisi iznini ve boş alanı kontrol edin.';
+  }
+  function alertText(text=''){
+    set('archiveAlert',text);$('archiveAlert').hidden=!text;
+  }
+  function summary(data){
+    return data.parts.map(part=>({name:part.name,solids:part.solids.map(s=>({
+      lo:s.lo,hi:s.hi,faces:s.tri.length/9,volume:s.volume,area:s.area,open:s.open,flipped:s.flipped
+    }))}));
+  }
+  function config(row){
+    const cfg={...freshValues(),...row.item?.costs,qty:row.item?.qty||1,sale:''},o=row.item?.options;
+    if(o){
+      cfg.material=o.material;cfg.density=o.density;cfg.speed=o.speed;
+      cfg.price=o.rateMode==='auto'?currentRate(o.material):o.price;
+    }
+    return cfg;
+  }
+  function quote(row){
+    if(!row.parts)return {error:row.error||'Önizleme henüz hazır değil.'};
+    const cfg=config(row),o=row.item?.options,choice=o?.choice??-1;
+    const parts=choice<0?row.parts:[row.parts[choice]];
+    if(!parts[0])return {error:'Parça bulunamadı. Modeli tekrar açın.'};
+    const solids=parts.flatMap(part=>part.solids),bounds=TSGeometry.bounds(solids);
+    const params={unit:1,scale:100,wall:1.2,fill:15,support:0,choice,rateMode:rateMode(cfg.material),...o,
+      material:cfg.material,price:cfg.price,density:cfg.density,speed:cfg.speed};
+    const result=TSGeometry.estimate(solids,bounds,params);
+    const calc=result.error?null:calculate({...cfg,grams:result.weight,hours:Math.floor(result.time/60),minutes:result.time%60});
+    const error=result.error||(calc?.error==='price'?'Filament fiyatı girin.':calc?.error?'Baskı ayarlarını kontrol edin.':'');
+    return {cfg,params,result,calc,error,choice,many:row.parts.length>1};
+  }
+  async function ingest(file,signal,existing=null){
+    let row=existing,warning='',data;
+    if(!row){
+      if(!validFile(file))throw Error('Boş olmayan bir STL veya 3MF dosyası seçin.');
+      try{row=await insert(file)}catch(e){warning=storageError(e)}
+    }
+    if(row)processing.add(row.id);
+    try{
+      if(row&&!$('arsiv').hidden)refresh();
+      if(signal.aborted)throw Error(cancelMeshMessage);
+      const name=row?.name||file.name.trim(),format=name.split('.').pop().toUpperCase();
+      data=await modelWorker(file,format,signal);
+      if(signal.aborted)throw Error(cancelMeshMessage);
+      data.filename=cleanText(name,220);
+      if(row&&(!row.parts||!row.hasPoster)){
+        const solids=data.parts.flatMap(p=>p.solids),parts=summary(data);
+        let poster;
+        try{poster=MeshView.poster(solids,TSGeometry.bounds(solids))}
+        catch{warning='Önizleme oluşturulamadı. Asıl dosya arşivde.'}
+        try{row=await update(row.id,{parts,error:'',hasPoster:!!poster},poster)}
+        catch(e){warning='Önizleme kaydedilemedi. '+storageError(e)}
+      }
+      return {data,row,warning};
+    }catch(e){
+      if(row&&!row.parts){
+        try{await update(row.id,{error:signal.aborted?'İşlem durduruldu.':e.message})}catch{}
+      }
+      if(warning)throw Error(e.message+' '+warning);
+      throw e;
+    }finally{
+      if(row)processing.delete(row.id);
+      if(!$('arsiv').hidden)refresh();
+    }
+  }
+  function bytes(size){
+    const k=Math.min(4,Math.floor(Math.log2(Math.max(1,size))/10));
+    return meshNumber.format(size/1024**k)+' '+['B','KB','MB','GB','TB'][k];
+  }
+  function priceLine(q){
+    if(q.error)return '<span class="archive-problem">'+esc(q.error)+'</span>';
+    const {cfg,result,calc,choice,many}=q;
+    return '<div class="archive-price"><div><small>'+esc(cfg.material)+' · '+cfg.qty+(many&&choice===-1?' set':' adet')+
+      '</small><span>'+tr(result.weight)+' g · '+duration(result.time)+(cfg.qty>1?' / birim':'')+'</span></div><strong>'+money(calc.gross)+'</strong></div>';
+  }
+  function action(act,ic,label,style='border',disabled=false){
+    return '<button type="button" data-archive="'+act+'" class="'+(style==='icon'?'iconbtn':'btn small '+style)+'" title="'+esc(label)+'" aria-label="'+esc(label)+'"'+
+      (disabled?' disabled':'')+'>'+icon(ic)+(style==='icon'?'':esc(label))+'</button>';
+  }
+  function preview(row,small=false){
+    const busy=processing.has(row.id);
+    return '<button class="archive-preview" data-archive="open" aria-label="'+esc('3D görüntüleyicide aç · '+row.name)+'"'+(busy?' disabled':'')+'>'+
+      (row.hasPoster?'<img data-poster="'+row.id+'" alt="" loading="lazy">':busy?'<span class="mesh-spin"></span>':icon('file-box'))+
+      (small?'':'<span class="mesh-badge">'+row.format+'</span><span class="preview-hover">'+icon('rotate-3d')+'</span>')+'</button>';
+  }
+  function detail(row,q){
+    const title=q.choice>=0?row.parts[q.choice].name||'Parça '+(q.choice+1):q.many?row.parts.length+' parça':'';
+    return [title,q.result?.dims?mmText(q.result.dims):''].filter(Boolean).map(esc).join(' · ');
+  }
+  function card(row){
+    const busy=processing.has(row.id),q=quote(row);
+    return '<article class="card archive-card" data-model="'+row.id+'">'+preview(row)+
+      '<div class="archive-body"><h2 title="'+esc(row.name)+'">'+esc(row.name)+'</h2>'+
+      '<p>'+bytes(row.size)+' · '+dateText(row.created)+'</p><p>'+detail(row,q)+'</p>'+
+      '<div class="archive-stats">'+(busy?'Model inceleniyor…':priceLine(q))+'</div>'+
+      '<div class="archive-actions">'+action('open',row.parts?'rotate-3d':'refresh-cw',row.parts?'Görüntüle':'Tekrar dene','border',busy)+
+      action('download','download','Dosyayı indir','icon')+action('delete','trash-2','Arşivden sil','icon',busy)+'</div>'+
+      action(row.item?'list':'add',row.item?'check':'plus',row.item?'Fiyat listesinde · Gör':'Fiyat listesine ekle',row.item?'border':'primary',busy||(!row.item&&!!q.error))+
+      '</div></article>';
+  }
+  function priceRow(row,q){
+    return '<article class="card archive-row" data-model="'+row.id+'">'+preview(row,true)+
+      '<div class="archive-name"><h2>'+esc(row.name)+'</h2><p>'+detail(row,q)+'</p><p>'+
+      (q.error?'<span class="error">'+esc(q.error)+'</span>':esc(q.cfg.material)+' · '+tr(q.result.weight)+' g · '+duration(q.result.time)+' / '+(q.many&&q.choice<0?'set':'adet'))+'</p></div>'+
+      '<label class="field">'+(q.many&&q.choice<0?'Set':'Adet')+'<input type="number" data-qty-input min="1" max="9999" step="1" inputmode="numeric" value="'+row.item.qty+'"></label>'+
+      '<div class="archive-money"><strong>'+(q.error?'—':money(q.calc.gross))+'</strong><p>'+(q.error?'':money(q.calc.unit)+' / birim')+'</p></div>'+
+      '<div class="archive-actions">'+action('open','sliders-horizontal','Ayarla','border')+action('transfer','calculator','Hesaba aktar','primary',!!q.error)+
+      action('unlist','x','Listeden çıkar','icon')+'</div></article>';
+  }
+  function render(){
+    if($('arsiv').hidden)return;
+    const listed=rows.filter(r=>r.item);
+    $('showPrices').setAttribute('aria-pressed',String(showList));
+    $('showModels').setAttribute('aria-pressed',String(!showList));
+    $('archivePrices').hidden=!showList;$('archiveModels').hidden=showList;$('archiveFilters').hidden=showList;
+    set('listCount',listed.length);set('archiveCount',rows.length);
+    const grid=$('archiveGrid'),list=$('priceRows');
+    if(showList){
+      grid.replaceChildren();
+      let total=0,problems=0;
+      list.innerHTML=listed.map(row=>{
+        const q=quote(row);
+        if(q.error)problems++;else total+=q.calc.gross;
+        return priceRow(row,q);
+      }).join('')||'<div class="card empty">'+icon('calculator')+'<h2>Fiyat listeniz boş</h2><p>Arşivdeki modellerden fiyatını hesaplamak istediklerinizi ekleyin.</p>'+action('models','layers-3','Modellere dön')+'</div>';
+      set('listInfo',problems?problems+' modelin ayarlarını kontrol edin.':listed.length+' model · KDV dâhil · Her satır ayrı iş olarak hesaplanır.');
+      set('listTotal',listed.length&&!problems?money(total):'—');
+    }else{
+      list.replaceChildren();
+      const f=$('archiveType').value,term=$('archiveSearch').value.trim().toLocaleLowerCase('tr');
+      const filtered=rows.filter(r=>(!f||r.format===f)&&r.name.toLocaleLowerCase('tr').includes(term));
+      set('archiveUsage',filtered.length+' model · '+bytes(filtered.reduce((n,r)=>n+r.size,0)));
+      set('archiveBasis','KDV dâhil tahmini satış fiyatı · STL birimi varsayılan olarak mm');
+      grid.innerHTML=filtered.slice(0,limit).map(card).join('')||(rows.length?
+        '<div class="card empty"><h2>Eşleşen model yok</h2><p>Dosya adını veya tür filtresini değiştirin.</p></div>':'');
+      $('moreModels').hidden=filtered.length<=limit;
+    }
+    const imgs=all('img[data-poster]',showList?list:grid);
+    if(imgs.length)transaction(['posters'],'readonly',store=>{
+      for(const img of imgs){
+        const req=store('posters').get(Number(img.dataset.poster));
+        req.onsuccess=()=>{if(req.result&&img.isConnected)img.src=req.result};
+      }
+    }).catch(e=>alertText(storageError(e)));
+  }
+  async function refresh(){
+    const seq=++generation;
+    try{
+      const records=await read('models');
+      if(seq!==generation)return;
+      rows=records.reverse();render();
+    }catch(e){alertText(storageError(e))}
+  }
+  function switchView(list){
+    showList=list;render();
+  }
+  async function saveItem(row,options,qty=1,costs=row.item?.costs||{}){
+    const result=await update(row.id,{item:{qty,options,costs}});
+    await refresh();return result;
+  }
+  function importMany(files){
+    location.hash='arsiv';route();
+    return batch(files);
+  }
+  async function batch(files){
+    if(importing){notify('Mevcut yüklemenin bitmesini bekleyin.');return}
+    const selected=Array.from(files);
+    if(!selected.length)return;
+    const valid=selected.filter(validFile);
+    if(!valid.length){alertText('Boş olmayan STL veya 3MF dosyaları seçin.');return}
+    importing=true;
+    const controller=new AbortController();
+    $('archiveAdd').disabled=$('archiveDrop').disabled=true;
+    $('archiveSearch').value=$('archiveType').value='';limit=12;
+    switchView(false);alertText();
+    const progress=$('archiveProgress');
+    progress.hidden=false;
+    progress.innerHTML='<div class="mesh-spin"></div><span id="archiveStep"></span><button id="cancelImport">Durdur</button>';
+    on('cancelImport',()=>controller.abort());
+    let ok=0,missed=selected.length-valid.length,failed=0,last='';
+    try{
+      for(const file of valid){
+        if(controller.signal.aborted)break;
+        set('archiveStep',(ok+failed+1)+' / '+valid.length+' · '+file.name);
+        try{
+          const {warning}=await ingest(file,controller.signal);
+          if(warning){last=warning;failed++}else ok++;
+        }catch(e){if(!controller.signal.aborted){last=e.message;failed++}}
+      }
+    }finally{
+      progress.hidden=true;progress.replaceChildren();
+      $('archiveAdd').disabled=$('archiveDrop').disabled=false;
+      importing=false;
+      await refresh();
+      const info=[controller.signal.aborted?'İşlem durduruldu.':'',ok+' model hazır.',missed?missed+' geçersiz dosya atlandı.':'',failed?failed+' dosya işlenemedi. '+last:''].filter(Boolean).join(' ');
+      if(missed||failed||controller.signal.aborted)alertText(info);
+      else if(!$('arsiv').hidden&&!$('modal').open)notify(info);
+    }
+  }
+  async function handle(e){
+    const b=e.target.closest('button[data-archive]');
+    if(!b||b.disabled)return;
+    const act=b.dataset.archive;
+    if(act==='models'||act==='list'){switchView(act==='list');return}
+    const id=Number(b.closest('[data-model]').dataset.model),row=rows.find(r=>r.id===id);
+    if(!row)return;
+    if(act==='delete'){
+      ask('Arşivden sil','“'+row.name+'” dosyası, önizlemesi ve varsa fiyat satırı bu tarayıcıdan silinsin mi?','Sil',async()=>{
+        try{await remove(id);await refresh();notify('Model arşivden silindi.')}catch(e){alertText(storageError(e))}
+      });return;
+    }
+    try{
+      b.disabled=true;
+      if(act==='add'){await saveItem(row,null);notify('3D Fiyat Listesi’ne eklendi.');return}
+      if(act==='unlist'){await update(id,{item:null});await refresh();notify('Listeden çıkarıldı. Dosya arşivde.');return}
+      const file=await read('files',id);
+      if(!file){await refresh();alertText('Dosya bulunamadı. Lütfen yeniden yükleyin.');return}
+      if(act==='download'){download(file,row.name);return}
+      if(!$('arsiv').hidden)await loadModel(file,false,row,act==='transfer');
+    }catch(e){alertText(storageError(e))}
+    finally{b.disabled=false}
+  }
+  function init(){
+    const input=$('archiveInput'),drop=$('archiveDrop');
+    if(!$('modelFile').hasAttribute('accept'))input.removeAttribute('accept');
+    for(const id of ['archiveAdd','archiveDrop'])on(id,()=>input.click());
+    input.onchange=()=>{const files=[...input.files];input.value='';batch(files)};
+    drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};
+    drop.ondragleave=()=>drop.classList.remove('drag');
+    drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');batch(e.dataTransfer.files)};
+    $('archiveSearch').oninput=$('archiveType').onchange=()=>{limit=12;render()};
+    on('moreModels',()=>{limit+=12;render()});
+    on('showModels',()=>switchView(false));on('showPrices',()=>switchView(true));
+    $('archiveGrid').onclick=$('priceRows').onclick=handle;
+    $('priceRows').onchange=async e=>{
+      const el=e.target;if(!el.matches('[data-qty-input]'))return;
+      const id=Number(el.closest('[data-model]').dataset.model),row=rows.find(r=>r.id===id),qty=Number(el.value);
+      if(!row?.item)return;
+      if(!Number.isInteger(qty)||qty<1||qty>9999){el.value=row.item.qty;notify('1 ile 9999 arasında tam sayı girin.');return}
+      try{await saveItem(row,row.item.options,qty)}catch(e){el.value=row.item.qty;alertText(storageError(e))}
+    };
+    window.addEventListener('focus',()=>{if(!$('arsiv').hidden&&!importing&&!$('modal').open)refresh()});
+  }
+  return {init,refresh,render,ingest,importMany,config,quote,saveItem,storageError};
+})();

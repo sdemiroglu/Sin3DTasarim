@@ -3,8 +3,12 @@ let meshDirectEngine=null,threadUnavailable=false;
 const cancelMeshMessage='İşlem iptal edildi.';
 function meshThreadEntry(){
   const engine=makeMeshEngine();
-  self.onmessage=({data})=>{
-    const reply=engine.read(data.bytes,data.format);
+  self.onmessage=async({data})=>{
+    let input=data.bytes;
+    if(input instanceof Blob){
+      try{input=await input.arrayBuffer()}catch{self.postMessage({retry:true});return}
+    }
+    const reply=engine.read(input,data.format);
     const transfer=[];
     if(reply.result)for(const part of reply.result.parts)for(const solid of part.solids)transfer.push(solid.tri.buffer);
     self.postMessage(reply,transfer);
@@ -33,11 +37,12 @@ function modelWorker(bytes,format,signal){
       if(settled||direct)return;
       direct=true;threadUnavailable=true;release();
       // İlk çizim ve varsa iptal olayı için tarayıcıya sıra ver.
-      timer=setTimeout(()=>{
+      timer=setTimeout(async()=>{
         if(settled||signal?.aborted)return abort();
         try{
           if(!meshDirectEngine)meshDirectEngine=makeMeshEngine();
-          finish(meshDirectEngine.read(bytes,format));
+          const input=bytes instanceof Blob?await readModelFile(bytes,signal||new AbortController().signal):bytes;
+          if(!settled)finish(meshDirectEngine.read(input,format));
         }catch{
           finish({error:'Model bu tarayıcıda okunamadı. Dosyayı cihazınıza indirip güncel bir tarayıcıyla açın.'});
         }
@@ -57,8 +62,7 @@ function modelWorker(bytes,format,signal){
         if(settled||direct)return;
         if(data?.ready&&!started){
           started=true;clearTimeout(timer);
-          timer=setTimeout(()=>finish({error:'Modelin işlenmesi uzun sürdü. Parçaları ayırıp yeniden deneyin.'}),65000);
-          // Yedek yolun aynı dosyayı yeniden okuyabilmesi için ana tamponun sahipliğini koru.
+          // Blob işçide okunur. Ana sekmede ikinci bir büyük tampon oluşturulmaz.
           try{thread.postMessage({bytes,format})}catch{useDirect()}
         }else if(data?.result?.parts?.length||typeof data?.error==='string')finish(data);
         else useDirect();

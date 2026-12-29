@@ -6,7 +6,7 @@ const TSGeometry=(()=>{
     let faces=0,open=0,flipped=0,area=0,volume=0,flat=0;
     for(const s of solids){
       for(let k=0;k<3;k++){lo[k]=Math.min(lo[k],s.lo[k]);hi[k]=Math.max(hi[k],s.hi[k])}
-      faces+=s.tri.length/9;open+=s.open;flipped+=s.flipped;area+=s.area;volume+=s.volume;
+      faces+=s.faces??s.tri.length/9;open+=s.open;flipped+=s.flipped;area+=s.area;volume+=s.volume;
       if(!(s.volume>0))flat++;
     }
     return {lo,hi,faces,open,flipped,area,volume,flat};

@@ -105,6 +105,7 @@ function mergeRates(data){
   if($('modelMaterial'))followOffer($('modelPrice'),$('modelMaterial').value,$('modelPrice').dataset.mode);
   if($('follow').checked)prefToggle();
   if($('marketList'))renderMarket();
+  if(!$('arsiv').hidden)ModelArchive.render();
   refresh();
   const good=market.offers.filter(x=>x.status==='ok'&&!TSCatalog.expired(x)).length;
   return good+' stoklu ürün son 3 gün içinde doğrulandı.'+(cached?'':' Kalıcı kayıt için tarayıcı izni gerekiyor.');

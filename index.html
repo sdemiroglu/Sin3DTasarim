@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
-  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.2.1</title>
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.3.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,6 +20,7 @@
   <nav aria-label="Ana menü">
     <a href="#hesapla" aria-current="page"><i data-ico="calculator"></i>Hesaplayıcı</a>
     <a href="https://sdemiroglu.github.io/Sin3DModel_Merkezi/" target="_blank" rel="noopener noreferrer" title="3D Modeller yeni sekmede açılır"><i data-ico="boxes"></i>3D Modeller</a>
+    <a href="#arsiv"><i data-ico="layers-3"></i>STL/3MF Arşivi</a>
     <a href="#teklifler"><i data-ico="files"></i>Tekliflerim</a>
     <a href="#ayarlar"><i data-ico="settings"></i>Ayarlar</a>
   </nav>
@@ -65,7 +66,7 @@
      </div>
      <div id="manualText" hidden>Bir parça için filament miktarını ve baskı süresini aşağıya girin.</div>
      <input type="file" hidden accept="image/*,.stl,.3mf" id="selectFile">
-     <input type="file" hidden accept=".stl,.3mf,model/stl,model/3mf" id="modelFile">
+     <input type="file" multiple hidden accept=".stl,.3mf,model/stl,model/3mf" id="modelFile">
      <input type="file" hidden accept="image/*" capture="environment" id="captureFile">
      <div class="source-status" id="sourceStatus" hidden></div>
     </section>
@@ -128,6 +129,42 @@
   </div>
   <button class="mobile-price" id="jump"><span>Satış fiyatı <strong id="mobileAmount">—</strong></span><span>Özeti gör <i data-ico="arrow-right"></i></span></button>
  </section>
+ <section id="arsiv" hidden>
+  <div class="page-title">
+   <div><h1>STL/3MF Arşivi</h1><p>Modelleri önizleyin, ölçülerini kontrol edin ve baskı fiyatlarını karşılaştırın.</p></div>
+   <button class="btn primary new" id="archiveAdd"><i data-ico="upload"></i>Model yükle</button>
+   <input type="file" id="archiveInput" multiple hidden accept=".stl,.3mf,model/stl,model/3mf">
+  </div>
+  <div class="archive-toolbar">
+   <div class="archive-switch" role="group" aria-label="Arşiv görünümü">
+    <button id="showModels" aria-pressed="true">Modeller <span id="archiveCount">0</span></button>
+    <button id="showPrices" aria-pressed="false">3D Fiyat Listesi <span id="listCount">0</span></button>
+   </div>
+   <div class="archive-filters" id="archiveFilters">
+    <label class="control"><i data-ico="search"></i><input type="search" id="archiveSearch" aria-label="Dosya adı ara" placeholder="Dosya adı ara"></label>
+    <label class="control"><select id="archiveType" aria-label="Dosya türü"><option value="">Tüm türler</option><option>STL</option><option>3MF</option></select></label>
+   </div>
+  </div>
+  <div id="archiveProgress" role="status" hidden></div>
+  <div id="archiveAlert" class="note" role="alert" hidden></div>
+  <div id="archiveModels">
+   <button id="archiveDrop">
+    <span class="archive-upload-icon"><i data-ico="file-plus-2"></i></span>
+    <span><strong>STL veya 3MF dosyalarını buraya bırakın</strong><small>Dosya seçmek için tıklayın. Aynı anda birden fazla model ekleyebilirsiniz.</small></span>
+   </button>
+   <div class="archive-meta"><span id="archiveUsage"></span><span id="archiveBasis"></span></div>
+   <div class="archive-grid" id="archiveGrid"></div>
+   <button id="moreModels" class="btn border" hidden>Daha fazla göster</button>
+  </div>
+  <div id="archivePrices" hidden>
+   <div class="archive-total card">
+    <div><h2>Toplam satış fiyatı</h2><p id="listInfo"></p></div>
+    <strong id="listTotal" aria-live="polite">—</strong>
+   </div>
+   <div id="priceRows"></div>
+  </div>
+  <p class="hint archive-help"><i data-ico="lock-keyhole"></i><span>Dosyalar bu cihazdaki tarayıcıda saklanır. Tarayıcı verilerini silmeden önce modellerinizi indirin. Büyük dosyalarda boş alan ve bellek gereksinimi artar.</span></p>
+ </section>
  <section id="teklifler" hidden>
   <div class="page-title"><div><h1>Tekliflerim</h1><p>Teklifler ve gerçekleşen maliyetler bu tarayıcıda saklanır.</p></div>
   <button class="btn primary new" id="newOffer"><i data-ico="plus"></i>Yeni teklif</button></div>
@@ -148,7 +185,7 @@
    </div>
    <div class="input-column">
     <section class="card panel"><div class="panel-head"><h2><i data-ico="database"></i>Yerel kayıtlar</h2></div>
-     <p>Verileriniz otomatik olarak diğer cihazlara aktarılmaz. Tarayıcı verilerini silmeden önce yedek alın.</p>
+     <p>Yedek, tekliflerinizi ve ayarlarınızı içerir. STL ve 3MF dosyalarını ayrıca arşivden indirin. Veriler cihazlar arasında eşitlenmez.</p>
      <div class="buttons"><button class="btn border" id="backup"><i data-ico="download"></i>Yedekle</button><button class="btn border" id="restore"><i data-ico="upload"></i>İçe aktar</button></div>
      <input type="file" id="backupFile" hidden accept=".json,application/json">
     </section>
@@ -161,7 +198,7 @@
   </div>
  </section>
 </main>
-<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.2.1</span><span><i data-ico="lock-keyhole"></i> Dosyalar cihazınızda işlenir.</span></footer>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.3.0</span><span><i data-ico="lock-keyhole"></i> Dosyalar cihazınızda işlenir.</span></footer>
 <input hidden id="importRates" type="file" accept=".json,application/json">
 <dialog id="modal" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>
@@ -179,5 +216,6 @@
 <script src="prices.js"></script>
 <script src="media.js"></script>
 <script src="pdf.js"></script>
+<script src="archive.js"></script>
 <script src="app.js"></script>
 </body></html>

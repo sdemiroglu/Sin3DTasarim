@@ -64,3 +64,28 @@ test('Mobil dosya sağlayıcısında arrayBuffer yoksa veya hata verirse FileRea
     assert.equal(bytes,files[0]);
   }
 });
+test('İşçi Blob kaynağını okuyup geometriyi döndürür ve orijinal dosyayı korur',async()=>{
+  const {Worker}=require('node:worker_threads');
+  let source=null,started=0;
+  class ModelWorker{
+    constructor(){
+      source.text().then(text=>{
+        this.thread=new Worker(
+          'const {parentPort}=require("node:worker_threads");global.self=global;self.postMessage=(...args)=>parentPort.postMessage(...args);'+
+          'parentPort.on("message",data=>self.onmessage({data}));\n'+text,{eval:true});
+        this.thread.on('message',data=>{if(data.ready)started++;this.onmessage?.({data})});
+        this.thread.on('error',error=>this.onerror?.(error));
+      });
+    }
+    postMessage(m){this.thread.postMessage(m)}
+    terminate(){this.thread?.terminate()}
+  }
+  const env=environment(ModelWorker,{URL:{createObjectURL(blob){source=blob;return 'blob:test'},revokeObjectURL(){}}});
+  for(const [i,format] of ['STL','3MF'].entries()){
+    const blob=new Blob([files[i]]);
+    const result=await env.modelWorker(blob,format,new AbortController().signal);
+    assert.equal(result.format,format);assert.equal(result.parts.length,i+1);
+    assert.ok(Buffer.from(await blob.arrayBuffer()).equals(files[i]));
+  }
+  assert.equal(started,2);assert.equal(vm.runInContext('threadUnavailable',env),false);
+});

@@ -98,7 +98,7 @@ test('Bozuk ZIP sağlama toplamı ve aşırı boyut reddedilir',()=>{
   const file=zip({'3D/3dmodel.model':model(cube)},true);
   const i=file.indexOf(Buffer.from('PK\x01\x02'));
   file[i+16]^=255;assert.throws(()=>M.parse(file,'3MF'),/bozuk/);
-  file.writeUInt32LE(999999999,i+24);assert.throws(()=>M.parse(file,'3MF'),/96 MB/);
+  file.writeUInt32LE(999999999,i+24);assert.throws(()=>M.parse(file,'3MF'),/uzunluğu/);
 });
 test('Örnek dişlinin STL ve 3MF hacimleri uyumludur',()=>{
   const buf=f=>readFileSync(__dirname+'/../assets/model/'+f);

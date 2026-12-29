@@ -15,8 +15,9 @@ function initModels(){
   if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&navigator.platform==='MacIntel'))
     file.removeAttribute('accept');
   file.onchange=()=>{
-    const selected=file.files[0];file.value='';
-    if(selected)loadModel(selected);
+    const files=[...file.files];file.value='';
+    if(files.length>1)ModelArchive.importMany(files);
+    else if(files[0])loadModel(files[0]);
   };
   on('sampleModel',()=>loadModel(null,true));
 }
@@ -42,28 +43,29 @@ function showModelImage(){
   document.querySelector('.vase-shadow').hidden=!src;
   if(!modelPoster&&!modelState)loadExampleMesh().catch(()=>{});
 }
-async function loadModel(file,sample=false){
-  const filename=sample?'Dişli seti.3mf':file.name.trim(),format=filename.split('.').pop().toUpperCase();
-  if(!sample&&(!/\.(stl|3mf)$/i.test(filename)||!file.size||file.size>48*1048576)){
-    notify('En fazla 48 MB boyutunda, boş olmayan bir STL veya 3MF seçin.');return;
+async function loadModel(file,sample=false,entry=null,transfer=false){
+  const filename=sample?'Dişli seti.3mf':entry?.name||file.name.trim();
+  if(!sample&&(!/\.(stl|3mf)$/i.test(filename)||!file.size)){
+    notify('Boş olmayan bir STL veya 3MF seçin.');return;
   }
   const controller=new AbortController();
   showDialog('Model inceleniyor','<div class="mesh-load"><div class="mesh-spin"></div><div><strong>'+esc(filename)+'</strong><p class="hint">Geometri ve kapalı yüzeyler kontrol ediliyor.</p></div></div>'+
     '<div class="buttons"><button class="btn border" id="stopMesh">Vazgeç</button></div>',false,()=>controller.abort());
   on('stopMesh',closeDialog);
   try{
-    const data=sample?await loadExampleMesh():await modelWorker(await readModelFile(file,controller.signal),format,controller.signal);
+    const {data,row,warning}=sample?{data:await loadExampleMesh()}:await ModelArchive.ingest(file,controller.signal,entry);
     if(controller.signal.aborted)return;
     data.filename=cleanText(filename,220);
-    modelDialog(data);
+    modelDialog(data,null,entry?row:null,transfer,warning||(!entry&&row?'STL/3MF Arşivi’ne kaydedildi.':''),row);
   }catch(e){
     if(controller.signal.aborted)return;
     showDialog('Model açılamadı','<p>'+esc(e.message)+'</p><div class="buttons"><button class="btn border" id="meshCancel">Kapat</button><button class="btn primary" id="retryMesh">Başka dosya seç</button></div>');
     on('meshCancel',closeDialog);on('retryMesh',()=>{closeDialog();$('modelFile').click()});
   }
 }
-function modelDialog(data,old=null){
-  const cfg=method==='demo'&&!active?freshValues():getData(),saved=old?.options||{};
+function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntry=entry){
+  const cfg=entry?ModelArchive.config(entry):method==='demo'&&!active?freshValues():getData();
+  const saved=entry?.item?.options||old?.options||{};
   const isSTL=data.format==='STL',many=data.parts.length>1;
   const snames=data.parts.map((part,i)=>(i+1)+'. '+(part.name||'Parça '+(i+1)));
   const choices='<label class="field full">Fiyatlandırılacak parça<select id="modelPart"><option value="-1">Tüm parçalar ('+data.parts.length+') · 1 set</option>'+
@@ -71,13 +73,14 @@ function modelDialog(data,old=null){
   const unitField='<label class="field unit-field">STL birimi<select id="modelUnit"><option value="1">Milimetre</option><option value="10">Santimetre</option><option value="25.4">İnç</option><option value="1000">Metre</option></select></label>';
   let view=null,solids=[],bounds,result,params,calc,choice;
   const compact=matchMedia('(max-width:640px)');
-  showDialog('3D modelden hesapla',
+  showDialog(entry?'3D görüntüleyici':'3D modelden hesapla',
     '<div class="media-grid mesh-editor"><div>'+
     '<div class="mesh-file">'+icon('file-box')+'<strong>'+esc(data.filename)+'</strong></div>'+
     '<div class="mesh-stage"><canvas id="modelCanvas" width="820" height="580" tabindex="0" aria-label="Üç boyutlu modeli döndürmek için sürükleyin veya ok tuşlarını kullanın"></canvas>'+
     '<span class="mesh-badge">'+data.format+'</span>'+
     '<div class="mesh-tools">'+[['modelZoomOut','minus','Uzaklaştır'],['modelZoomIn','plus','Yaklaştır'],['modelReset','rotate-ccw','Görünümü sıfırla']].map(([id,ic,label])=>'<button id="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'</button>').join('')+'</div></div>'+
     '<div class="mesh-drag">'+icon('rotate-3d')+'Döndürmek için sürükleyin</div>'+
+    (message?'<p class="archive-feedback" role="status">'+esc(message)+'</p>':'')+
     '<div class="mesh-measures"><div><span>Ölçüler · X × Y × Z</span><b id="modelDims">—</b></div>'+
     '<div><span>Hacim</span><b id="modelVolume">—</b></div><div><span>Yüzey alanı</span><b id="modelArea">—</b></div></div>'+
     '<p id="meshCheck" class="hint"></p>'+
@@ -94,7 +97,10 @@ function modelDialog(data,old=null){
     field('modelDensity','Yoğunluk','g/cm³',cfg.density)+field('modelSpeed','Baskı hızı','g/sa',cfg.speed)+'</div>'+
     '<p class="hint">Yazıcınızın bir saatte ortalama kaç gram filament tükettiğini girin. Destek payı, hesaplanan gramaja eklenir.</p></details>'+
     '<div class="mesh-quote" id="meshQuote" aria-live="polite"><span id="meshUsage"></span><strong id="meshAmount"></strong><small id="meshQty"></small></div></div></div>'+
-    '<div class="buttons mesh-actions"><button id="anotherModel" class="btn border">'+icon('upload')+'Başka dosya</button><button class="btn primary" disabled id="applyModel">'+icon('check')+'Hesaba aktar</button></div>',true,()=>{
+    '<div class="buttons mesh-actions">'+
+    (!entry?'<button id="anotherModel" class="btn border">'+icon('upload')+'Başka dosya</button>':'')+
+    (listEntry?.parts?'<button id="listModel" class="btn border" disabled>'+icon('plus')+(listEntry.item?'Listeyi güncelle':'Listeye ekle')+'</button>':'')+
+    '<button class="btn primary" disabled id="applyModel">'+icon('check')+'Hesaba aktar</button></div>',true,()=>{
       view?.dispose();if(compact.removeEventListener)compact.removeEventListener('change',arrange);else compact.removeListener?.(arrange);
     });
   const editor=document.querySelector('.mesh-editor');
@@ -112,7 +118,7 @@ function modelDialog(data,old=null){
   if(isSTL)$('modelUnit').value=String(saved.unit??1);
   if(many)$('modelPart').value=String(saved.choice??-1);
   $('modelMaterial').value=cfg.material;
-  $('modelPrice').dataset.mode=method==='demo'&&!active?rateMode(cfg.material):priceMode;
+  $('modelPrice').dataset.mode=entry?(saved.rateMode||rateMode(cfg.material)):method==='demo'&&!active?rateMode(cfg.material):priceMode;
   function update(){
     const material=$('modelMaterial').value,price=val('modelPrice'),rateMode=$('modelPrice').dataset.mode;
     params={choice,material,price,rateMode,unit:isSTL?val('modelUnit'):1,scale:val('modelScale'),fill:val('modelFill'),
@@ -131,6 +137,7 @@ function modelDialog(data,old=null){
     set('meshAmount',error?'':money(calc.gross));
     set('meshQty',error?'':cfg.qty+(choice===-1&&many?' set':' adet')+' · '+(cfg.tax?'KDV dâhil':'KDV %0'));
     $('applyModel').disabled=!!error;
+    if(listEntry?.parts)$('listModel').disabled=!!error;
   }
   function choosePart(){
     choice=many?Number($('modelPart').value):-1;
@@ -148,15 +155,39 @@ function modelDialog(data,old=null){
   };
   $('modelPrice').oninput=()=>{$('modelPrice').dataset.mode='manual';update()};
   $('modelPrice').addEventListener('catalogchange',update);
-  on('anotherModel',()=>{closeDialog();$('modelFile').click()});
+  if(listEntry?.parts)on('listModel',async()=>{
+    update();if(!calc||calc.error||result.error)return;
+    const button=$('listModel');button.disabled=true;
+    try{
+      const options={...params,rateMode:params.rateMode==='auto'?'auto':'manual'};
+      const costs={...listEntry.item?.costs};
+      if(!entry){
+        const defaults=freshValues();
+        for(const k of [...expenseKeys,'margin','tax'])if(cfg[k]!==defaults[k])costs[k]=cfg[k];
+      }
+      await ModelArchive.saveItem(listEntry,options,cfg.qty,costs);
+      if(!button.isConnected)return;
+      closeDialog();notify(listEntry.item?'Fiyat listesi güncellendi.':'3D Fiyat Listesi’ne eklendi.');
+    }catch(e){if(button.isConnected){button.disabled=false;notify(ModelArchive.storageError(e))}}
+  });
+  if(!entry)on('anotherModel',()=>{closeDialog();$('modelFile').click()});
   on('applyModel',()=>{
     update();if(!calc||calc.error||result.error)return;
     const name=choice<0?data.filename.replace(/\.(?:stl|3mf)$/i,''):data.parts[choice].name||snames[choice];
     const label=data.format+' · '+mmText(result.dims)+' · %'+tr(params.fill)+' dolgu'+(many&&choice===-1?' · '+data.parts.length+' parça':'');
     const thumb=MeshView.poster(solids,bounds);
-    applyMesh(data,params,result,name,label,thumb);
+    const commit=()=>{
+      if(entry){
+        fillForm({...cfg,product:'',sale:'',grams:0,hours:0,minutes:0});
+        location.hash='hesapla';route();
+      }
+      applyMesh(data,params,result,name,label,thumb);
+    };
+    if(entry&&dirty)ask('Yeni hesap aç','Kaydedilmemiş hesabın yerine bu modeli aktarmak istiyor musunuz?','Hesaba aktar',commit);
+    else commit();
   });
   choosePart();
+  if(transfer&&!$('applyModel').disabled)$('applyModel').click();
 }
 function applyMesh(data,p,r,name,label,thumbnail){
   const prior=modelState;
@@ -182,8 +213,12 @@ let meshDirectEngine=null,threadUnavailable=false;
 const cancelMeshMessage='İşlem iptal edildi.';
 function meshThreadEntry(){
   const engine=makeMeshEngine();
-  self.onmessage=({data})=>{
-    const reply=engine.read(data.bytes,data.format);
+  self.onmessage=async({data})=>{
+    let input=data.bytes;
+    if(input instanceof Blob){
+      try{input=await input.arrayBuffer()}catch{self.postMessage({retry:true});return}
+    }
+    const reply=engine.read(input,data.format);
     const transfer=[];
     if(reply.result)for(const part of reply.result.parts)for(const solid of part.solids)transfer.push(solid.tri.buffer);
     self.postMessage(reply,transfer);
@@ -212,11 +247,12 @@ function modelWorker(bytes,format,signal){
       if(settled||direct)return;
       direct=true;threadUnavailable=true;release();
       // İlk çizim ve varsa iptal olayı için tarayıcıya sıra ver.
-      timer=setTimeout(()=>{
+      timer=setTimeout(async()=>{
         if(settled||signal?.aborted)return abort();
         try{
           if(!meshDirectEngine)meshDirectEngine=makeMeshEngine();
-          finish(meshDirectEngine.read(bytes,format));
+          const input=bytes instanceof Blob?await readModelFile(bytes,signal||new AbortController().signal):bytes;
+          if(!settled)finish(meshDirectEngine.read(input,format));
         }catch{
           finish({error:'Model bu tarayıcıda okunamadı. Dosyayı cihazınıza indirip güncel bir tarayıcıyla açın.'});
         }
@@ -236,8 +272,7 @@ function modelWorker(bytes,format,signal){
         if(settled||direct)return;
         if(data?.ready&&!started){
           started=true;clearTimeout(timer);
-          timer=setTimeout(()=>finish({error:'Modelin işlenmesi uzun sürdü. Parçaları ayırıp yeniden deneyin.'}),65000);
-          // Yedek yolun aynı dosyayı yeniden okuyabilmesi için ana tamponun sahipliğini koru.
+          // Blob işçide okunur. Ana sekmede ikinci bir büyük tampon oluşturulmaz.
           try{thread.postMessage({bytes,format})}catch{useDirect()}
         }else if(data?.result?.parts?.length||typeof data?.error==='string')finish(data);
         else useDirect();
@@ -315,9 +350,15 @@ xmlchars/xmlns/1.0/ed3.js:
 /* Tai_Soft 3D • Yerel model okuyucusu. Dosya içinden kod veya ağ isteği çalıştırmaz. */
 'use strict';
 function createMeshParser({inflateSync,SaxesParser}){
-  const MB=1048576,MAX_FACES=850000,MAX_ITEMS=1500;
+  // Kenar anahtarlarının tam sayı hassasiyeti ve sıkıştırılmış modellerin
+  // güvenli açılması için işlem bütçesi. Ham dosya arşivine uygulanmaz.
+  const MB=1048576,MAX_ITEMS=1500;
+  const memory=Math.min(8,Math.max(1,globalThis.navigator?.deviceMemory||4));
+  const xmlBudget=memory*128*MB;
+  const MAX_FACES=Math.floor(Math.sqrt(Number.MAX_SAFE_INTEGER/2)/3);
+  const expandedBudget=Math.min(MAX_FACES,memory*1000000);
   const units=new Map([['micron',.001],['millimeter',1],['centimeter',10],['inch',25.4],['foot',304.8],['meter',1000]]);
-  const tooLarge='Bu model çok büyük. Parçaları ayırın veya üçgen sayısını 850.000’in altına düşürün.';
+  const tooLarge='Modelin geometrisi bu cihazda işlenemeyecek kadar karmaşık. Daha az üçgenle dışa aktarın veya parçaları ayırın.';
   const invalid='Model verisi eksik veya bozuk. Dosyayı yeniden dışa aktarın.';
   const empty='Baskıya uygun bir üçgen ağı bulunamadı. Geometri içeren bir STL veya 3MF seçin.';
   class ModelError extends Error {}
@@ -349,14 +390,8 @@ function createMeshParser({inflateSync,SaxesParser}){
     const size=84+50*count;
     if(count&&size<=data.length&&(size===data.length||data.length-size<512)){
       check(count<=MAX_FACES,tooLarge);
-      const xyz=new Float64Array(count*9);
-      for(let face=0,i=0;face<count;face++){
-        const off=96+face*50;
-        for(let j=0;j<9;j++){
-          const v=view.getFloat32(off+j*4,true);check(finite(v));xyz[i++]=v;
-        }
-      }
-      return {xyz};
+      // Büyük ikili STL'ler için dokuz koordinatın ikinci bir kopyasını tutma.
+      return {view,count};
     }
     const header=new TextDecoder().decode(data.subarray(0,256)).trimStart();
     check(/^solid(\s|$)/i.test(header),'STL başlığı veya üçgen sayısı geçersiz. ASCII ya da ikili STL yükleyin.');
@@ -426,7 +461,8 @@ function createMeshParser({inflateSync,SaxesParser}){
       const from=o+30+u16(o+26)+u16(o+28);
       check(from+compressed<=e);
       used+=length;
-      check(length>0&&used<=96*MB,'Açılan 3MF model verisi 96 MB sınırını aşıyor.');
+      check(length>0&&compressed>0&&(method!==0||compressed===length),'3MF kayıt uzunluğu geçersiz.');
+      check(used<=xmlBudget,'3MF içeriği bu cihazda güvenle açılamayacak kadar büyük. Modeli daha az parçayla dışa aktarın.');
       const raw=data.subarray(from,from+compressed);
       const content=method===0?raw:inflateSync(raw,{out:new Uint8Array(length+1)});
       check(content.length===length&&crc(content)===part.crc,'3MF arşivi bozuk. Modeli yeniden dışa aktarın.');
@@ -495,10 +531,10 @@ function createMeshParser({inflateSync,SaxesParser}){
           check(current&&!current.xyz);
           vertices=new Numbers();indices=new Numbers(Uint32Array);
         }else if(key==='vertex'&&parent==='vertices'){
-          check(++points<=MAX_FACES*3,tooLarge);
+          check(++points<=expandedBudget*3,tooLarge);
           vertices.put(num(a.x)*unit,num(a.y)*unit,num(a.z)*unit);
         }else if(key==='triangle'&&parent==='triangles'){
-          check(++faces<=MAX_FACES,tooLarge);
+          check(++faces<=expandedBudget,tooLarge);
           indices.put(id(a.v1),id(a.v2),id(a.v3));
         }else if((key==='component'&&parent==='components')||(key==='item'&&parent==='build')){
           check(++references<=50000,tooLarge);
@@ -533,7 +569,7 @@ function createMeshParser({inflateSync,SaxesParser}){
       const m=compose(ref.matrix,above);
       if(obj.xyz){
         check(!obj.refs.length&&obj.indices.length>0,empty);
-        expanded+=obj.indices.length/3;check(expanded<=MAX_FACES,tooLarge);
+        expanded+=obj.indices.length/3;check(expanded<=expandedBudget,tooLarge);
         part.solids.push(analyze(obj.xyz,obj.indices,m));
       }else{
         check(obj.refs.length,empty);
@@ -549,8 +585,8 @@ function createMeshParser({inflateSync,SaxesParser}){
     return {format:'3MF',unit:root.unit,parts,skipped};
   }
 
-  function analyze(xyz,indices,m){
-    const n=indices?indices.length:xyz.length/3;
+  function analyze(xyz,indices,m,view,count){
+    const n=view?count*3:indices?indices.length:xyz.length/3;
     check(n>=3&&n%3===0&&n<=MAX_FACES*3);
     const tri=new Float32Array(n*3),bits=new Uint32Array(tri.buffer);
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],origin=[0,0,0];
@@ -575,8 +611,11 @@ function createMeshParser({inflateSync,SaxesParser}){
     for(let i=0;i<n;i+=3){
       for(let j=i;j<i+3;j++){
         const a=(indices?indices[j]:j)*3;
-        check(a+2<xyz.length,'3MF üçgeninde geçersiz köşe numarası.');
-        const x=xyz[a],y=xyz[a+1],z=xyz[a+2];
+        if(!view)check(a+2<xyz.length,'3MF üçgeninde geçersiz köşe numarası.');
+        const offset=96+(i/3)*50+(j-i)*12;
+        const x=view?view.getFloat32(offset,true):xyz[a];
+        const y=view?view.getFloat32(offset+4,true):xyz[a+1];
+        const z=view?view.getFloat32(offset+8,true):xyz[a+2];
         for(let k=0;k<3;k++){
           const p=x*m[k]+y*m[k+3]+z*m[k+6]+m[k+9];
           check(finite(p));if(!j)origin[k]=p;
@@ -608,11 +647,11 @@ function createMeshParser({inflateSync,SaxesParser}){
   }
   function parse(data,format){
     if(data instanceof ArrayBuffer)data=new Uint8Array(data);
-    check(data instanceof Uint8Array&&data.length&&data.length<=48*MB,'En fazla 48 MB boyutunda, boş olmayan bir model seçin.');
+    check(data instanceof Uint8Array&&data.length,'Boş olmayan bir model seçin.');
     if(format==='3MF')return read3mf(data);
     check(format==='STL','STL veya 3MF dosyası seçin.');
-    const {xyz}=stl(data);
-    return {format:'STL',unit:'millimeter',skipped:0,parts:[{name:'',solids:[analyze(xyz,null,identity)]}]};
+    const {xyz,view,count}=stl(data);
+    return {format:'STL',unit:'millimeter',skipped:0,parts:[{name:'',solids:[analyze(xyz,null,identity,view,count)]}]};
   }
   function read(bytes,format){
     try{return {result:parse(bytes,format)}}

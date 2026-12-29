@@ -12,7 +12,16 @@ function initMedia(){
   const box=$('drop');
   box.ondragover=e=>{e.preventDefault();box.classList.add('drag')};
   box.ondragleave=()=>box.classList.remove('drag');
-  box.ondrop=e=>{e.preventDefault();box.classList.remove('drag');if(e.dataTransfer.files.length>1){notify('Tek hesap için bir dosya bırakın. Çok parçalı modelleri 3MF olarak ekleyebilirsiniz.');return}if(e.dataTransfer.files[0])handlePhoto(e.dataTransfer.files[0])};
+  box.ondrop=e=>{
+    e.preventDefault();box.classList.remove('drag');
+    const files=[...e.dataTransfer.files];
+    if(files.length>1){
+      if(files.some(f=>/\.(stl|3mf)$/i.test(f.name.trim())))ModelArchive.importMany(files);
+      else notify('Tek hesap için bir fotoğraf bırakın.');
+      return;
+    }
+    if(files[0])handlePhoto(files[0]);
+  };
   document.addEventListener('paste',e=>{
     if($('modal').open||$('hesapla').hidden)return;
     const f=e.clipboardData?.files?.[0];if(f?.type.startsWith('image/')){e.preventDefault();handlePhoto(f)}

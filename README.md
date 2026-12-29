@@ -1,4 +1,4 @@
-# Tai_Soft 3D Baskı Hesaplayıcı v1.2.1
+# Tai_Soft 3D Baskı Hesaplayıcı v1.3.0
 
 **STL veya 3MF yükleyin, bir fotoğraftan ölçüm yapın ya da dilimleyici özetini okutun.** FDM/FFF baskılara yönelik Türkçe uygulama, dosyalarınızı cihazınızda işler ve baskı maliyetinizi hesaplar. PDF teklif ve yedek oluşturabilir. Mağaza kontrolü için API anahtarı gerekmez.
 
@@ -8,9 +8,25 @@
 - **Günlük fiyat takibi, Android ve iPhone için** aşağıdaki GitHub Pages kurulumunu tamamlayıp HTTPS adresini açın.
 - **Önceki sürümden geçerken** önce Ayarlar → Yedekle ile teklif ve ayarlarınızı indirin. Aynı site adresinde ve tarayıcıda eski kayıtlar okunur. Adres veya cihaz değiştiyse Ayarlar → İçe aktar ile yedeği yükleyin. Eski örnek birim fiyatları otomatik takibe geçer. Farklı kaydedilen alış fiyatları korunur. Kaydedilmiş teklifler, oluşturuldukları fiyatı kullanmaya devam eder.
 
-## v1.2.1 ile model yükleme düzeltmesi
+## v1.3.0 · STL/3MF Arşivi ve 3D Fiyat Listesi
 
-- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.2.1 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
+1. Üst menüde **STL/3MF Arşivi**’ni açın. **Model yükle** ile bir veya daha fazla dosya seçin ya da dosyaları bırakma alanına sürükleyin. Hesaplayıcıdan seçtiğiniz veya bıraktığınız modeller de otomatik arşivlenir. Birden fazla dosya seçildiğinde arşiv açılır. Örnek model arşive eklenmez.
+2. Kartlarda modelden üretilen önizleme, ölçüler, tahmini filament miktarı, süre ve satış fiyatı bulunur. İlk hesapta Ayarlar’daki malzeme ve giderler, %15 doluluk, 1,2 mm duvar, %100 ölçek ve sıfır destek kullanılır. STL birimi başlangıçta milimetredir. 3MF için dosyadaki birim kullanılır.
+3. Önizlemeye veya **Görüntüle** düğmesine basın. Döndürme, yakınlaştırma, birim, ölçek ve parça seçimi burada bulunur. **Listeye ekle** ile düzenlediğiniz baskı ayarlarını kaydedin. Karttaki **Fiyat listesine ekle** varsayılan ayarları kullanır.
+4. **3D Fiyat Listesi** bölümünde modellerin adedini değiştirin. Her satır ayrı bir baskı işidir. Hazırlık gideri satır başına bir kez uygulanır. Satış tutarları KDV’yi içerir. Otomatik fiyatlar kayıtlı güncel katalogdan, elle girilen fiyatlar satır ayarından alınır. Fiyat listesi teklif değildir. Giderler ve otomatik fiyatlar değiştikçe yeniden hesaplanır.
+5. **Ayarla** ile değişiklik yapıp **Listeyi güncelle** düğmesine basın. **Hesaba aktar** seçili modelin adını, adedini, malzemesini, tahmini ağırlığını ve süresini hesaplayıcıya aktarır. Kaydedilmemiş bir hesabınız varsa değiştirmeden önce onay istenir. Hesaplayıcıda maliyetleri inceleyip teklif oluşturabilirsiniz. Hesaplayıcıdan model yükleyip **Listeye ekle** düğmesine basarsanız o hesap için değiştirdiğiniz gider, marj ve vergi değerleri ilgili satırda korunur.
+6. **Listeden çıkar** yalnızca fiyat satırını kaldırır. Dosya arşivde kalır. Model kartındaki indirme düğmesi özgün dosyayı verir. Çöp kutusu onaydan sonra dosyayı, önizlemeyi ve fiyat satırını birlikte siler. Önceden kaydedilen teklifler korunur.
+
+### Saklama ve büyük dosyalar
+
+- Dosyalar, görüntüleri ve fiyat listesi cihazdaki tarayıcının IndexedDB veritabanında saklanır. GitHub’a gönderilmez ve diğer cihazlara eşitlenmez. Düzenli kullanım için aynı tarayıcı ve GitHub Pages adresini kullanın. Gizli pencere, tarayıcı verilerinin silinmesi, yerel HTML’ye uygulanan kısıtlamalar veya cihazda yer kalmaması kayıtları etkileyebilir.
+- **Ayarlar → Yedekle** teklifleri ve ayarları kapsar. Model dosyalarını ayrıca indirin ve kendi yedeğinizi koruyun.
+- Arşive eklemede uygulama dosya boyutu sınırı koymaz. Cihazın boş alanı, tarayıcının kotası ve dosya okuma kapasitesi geçerlidir. Bir arşiv kaydı yapılamazsa uygulama uyarır. Özgün dosya önce kaydedilir, önizleme ve geometri daha sonra işlenir. Önizleme oluşturulamazsa kaydedilmiş dosyayı indirebilir ve okumayı yeniden deneyebilirsiniz.
+- Dosya seçildiğinde ayrı bir yükleme yapılır. Aynı isimdeki eski modelin üzerine yazılmaz. Birden fazla modeli yüklerken tek tek işlenir. Durdur düğmesi kalan sırayı iptal eder.
+
+### Kurulum ve deneme
+
+- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.3.0 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
 - **GitHub Pages kullanıyorsanız** mevcut projenizin köküne güncel paketin içeriğini yükleyin. Alt klasörleri ve `.github/workflows/filament.yml` dosyasını da güncelleyin. Yayın işlemi tamamlandıktan sonra yeni sürüme geçmek için sayfayı yenileyin. Eski sekme açıksa kaydedilmemiş hesabı kaydedip sekmeyi kapatın ve siteyi tekrar açın.
 - **Yerel kullanıyorsanız** ZIP’in tamamını çıkardığınızda `index.html` içinden STL ve 3MF açabilirsiniz. PDF ve ekran okuma dâhil yerel kullanım için tek dosyalık HTML sürümü tüm bileşenleri içerir.
 - Model okuyucusu ve örnek 3MF uygulamaya gömülüdür. Model yüklenirken başka bir dosya indirilmez. Tarayıcı arka planda çalışmaya izin vermediğinde aynı model okuyucusu açık sekmede çalışır. Bu durumda büyük dosyalar işlenirken sekme kısa süreyle yanıt vermeyebilir.
@@ -24,7 +40,7 @@
 4. X, Y ve Z ölçülerini kontrol edin. **Ölçek** tüm boyutları birlikte değiştirir. %200 seçilirse uzunluk iki, geometrik hacim sekiz katına çıkar. Önizlemedeki yakınlaştırma baskı boyutunu değiştirmez.
 5. **İç doluluk**, **Duvar kalınlığı**, **Destek payı** ve **Filament türü** alanlarını ayarlayın. **Yoğunluk ve baskı hızı** altında filament yoğunluğunu ve yazıcının saatte kullandığı ortalama gramı düzenleyebilirsiniz. Malzeme fiyatının kaynağı ve tarihi gösterilir.
 6. **Hesaba aktar** ile tahmini gramaj ve süreyi ana ekrana taşıyın. Üretim ve satış ayarlarını kontrol edin. Tekrar incele ile modeli yeniden düzenleyin. Tüm parçaları seçtiyseniz ana formdaki 1 adet bir set anlamına gelir. Örneğin iki parçalı bir seti üç kez basmak için adet alanına 3 girin.
-7. **Teklif oluştur** ile PDF hazırlayabilirsiniz. Kayıtta model türü, ölçeklenmiş ölçü özeti, doluluk ve malzeme tüketim hacmi saklanır. Model dosyası ve görüntüsü müşteri teklifine veya yedeğe eklenmez. Sayfa yenilendiğinde veya kayıt tekrar açıldığında 3B önizleme için dosyayı yeniden seçin.
+7. **Teklif oluştur** ile PDF hazırlayabilirsiniz. Kayıtta model türü, ölçeklenmiş ölçü özeti, doluluk ve malzeme tüketim hacmi saklanır. Model dosyası ve görüntüsü müşteri teklifine veya yedeğe eklenmez. Sayfa yenilendiğinde veya teklif tekrar açıldığında 3B önizleme için modeli arşivden açabilirsiniz.
 
 ### Tahminin kapsamı
 
@@ -33,7 +49,7 @@
 - Örnek olarak 10 × 10 × 10 mm kapalı bir küpün hacmi 1 cm³ olur. %100 doluluk, sıfır destek ve 1,24 g/cm³ yoğunluk seçildiğinde 1,24 g hesaplanır.
 - Açık kenarlar, tutarsız yüzey yönleri ve bozuk arşivler hesaplamayı engelleyebilir. Modeli onarıp tekrar dışa aktarın. Çok parçalı 3MF’de sağlam bir öğeyi ayrı seçebilirsiniz. Kesişen hacimler toplanır. Kendini kesen yüzeyler, çok ince ayrıntılar ve karmaşık iç boşluklar hataya yol açabilir.
 - Her hesapta tek bir filament profili kullanılır. 3MF içindeki renkler, malzeme atamaları, yazıcı profilleri, G-code ve dilimleyici ayarları otomatik uygulanmaz. Önizlemenin turuncu rengi yalnızca görünüm içindir. Modeli dilimledikten sonra gerçek gramaj ve süre ile doğrulayın.
-- Sınırlar dosya başına 48 MB, açılan model XML verisi için 96 MB, baskı listesinde en fazla 1.500 öğe ve kopyalar dâhil 850.000 üçgendir. Düşük bellekli cihazlarda modeli sadeleştirin. Yalnızca G-code içeren arşivler, şifreli paketler ve dosya dışı bağlantılar desteklenmez.
+- Görüntüleme ve fiyatlandırma için modelin bellekte işlenebilmesi gerekir. 3MF açılırken sıkıştırılmış verinin genişlemesi, kopyalar dâhil geometri karmaşıklığı ve baskı listesi (en fazla 1.500 öğe) kontrol edilir. Düşük bellekli cihazlarda modeli sadeleştirin. Yalnızca G-code içeren arşivler, şifreli paketler ve dosya dışı bağlantılar desteklenmez.
 
 [3MF çekirdek biçim tanımı](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md)
 
@@ -136,7 +152,7 @@ Yüzdeler formüllerde kesir olarak kullanılır. Hedef marj, net satış tutar�
 - **Teklif oluştur** ile müşteri adını ve teslim koşullarını ekleyin. PDF’de Tai_Soft logosu, işletme iletişimi ve satış tutarları bulunur. Üretim maliyetleri ve kâr müşteriye gösterilmez.
 - **Kaydet** teklifin geçerli tarayıcıdaki kopyasını oluşturur. **PDF indir** doğrudan çıktı verir. PDF indirmek tek başına kayıt oluşturmaz.
 - **Tekliflerim** bölümünden bir teklifi düzenleyebilir, kopyalayabilir, arayabilir veya silebilirsiniz. Para simgesinden iş tamamlandığında tüm adetlerin KDV hariç gerçek toplam maliyetini girin.
-- Görüntüler kayıtlara veya yedeğe eklenmez. Görselin kendisi sayfa yenilendiğinde silinir. Kaydetmediğiniz değişiklikler de sayfa yenilendiğinde kaybolur.
+- Ürün fotoğrafları ve ekran görüntüleri tekliflere veya yedeğe eklenmez. Sayfa yenilendiğinde bu görüntüler silinir. Model önizlemeleri arşivde saklanır. Kaydetmediğiniz değişiklikler de sayfa yenilendiğinde kaybolur.
 - Kayıtlar tarayıcıya ve site adresine bağlıdır. Cihazlar arasında otomatik eşitleme yoktur. **Ayarlar → Yedekle** ile JSON dosyası alın. Diğer cihazda **İçe aktar** ile yükleyin. Aynı numaralı teklifler korunur, ayarlar yedekten alınır.
 - Müşteri bilgilerini içeren yedekleri ve teklifleri GitHub deposuna yüklemeyin.
 
@@ -148,7 +164,7 @@ Yüzdeler formüllerde kesir olarak kullanılır. Hedef marj, net satış tutar�
 
 ```sh
 python3 scripts/build.py --models-only
-node --test test/core.test.js test/selection.test.js test/model.test.js test/loader.test.js
+node --test test/*.test.js
 python3 -m unittest discover -s test -p "test_*.py"
 python3 scripts/prices.py
 python3 scripts/build.py
@@ -158,7 +174,8 @@ python3 -m http.server 8080 --bind 127.0.0.1
 [Yerel test adresi](http://127.0.0.1:8080/)
 
 - `scripts/sources.json` takip edilen ürünleri içerir. `scripts/prices.py` ürün kimliğini, net ağırlığı, TL fiyatını ve stok durumunu doğrular. Tüm fiyat sorguları başarısız olursa mevcut dosyaları koruyarak işlemi durdurur. Mağaza sayfası değişirse kaynaklar yeniden kontrol edilmelidir.
-- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v121_release` klasörüne yazılır.
+- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v130_release` klasörüne yazılır.
+- `archive.js` model arşivini, önizlemeleri ve 3D fiyat listesi işlemlerini yönetir.
 - `scripts/model-loader.js` arka planda ve sekmede dosya okuma yollarını, `scripts/model-ui.js` model ekranını yönetir. Kaynakları düzenledikten sonra `scripts/build.py` çalıştırın. Oluşturulan `models.js` derlemede yeniden yazılır.
 - `assets/model/mesh.js` geometriyi okur ve yüzeyleri kontrol eder. `geometry.js` tüketimi, `viewer.js` etkileşimli görünümü, `models.js` dosya ve fiyat işlemlerini yönetir. `assets/model/disli.stl` ve `assets/model/disli-seti.3mf` deneme dosyalarıdır. `scripts/samples.py` ile yeniden üretilebilir.
 - `mask.js` ve `media.js` seçimi, kamerayı ve ekran okumayı yönetir. `core.js` hacim ve maliyetleri, `prices.js` fiyatları, `app.js` form ve teklifleri, `pdf.js` baskıya hazır teklifi işler.

@@ -1,9 +1,15 @@
 /* Tai_Soft 3D • Yerel model okuyucusu. Dosya içinden kod veya ağ isteği çalıştırmaz. */
 'use strict';
 function createMeshParser({inflateSync,SaxesParser}){
-  const MB=1048576,MAX_FACES=850000,MAX_ITEMS=1500;
+  // Kenar anahtarlarının tam sayı hassasiyeti ve sıkıştırılmış modellerin
+  // güvenli açılması için işlem bütçesi. Ham dosya arşivine uygulanmaz.
+  const MB=1048576,MAX_ITEMS=1500;
+  const memory=Math.min(8,Math.max(1,globalThis.navigator?.deviceMemory||4));
+  const xmlBudget=memory*128*MB;
+  const MAX_FACES=Math.floor(Math.sqrt(Number.MAX_SAFE_INTEGER/2)/3);
+  const expandedBudget=Math.min(MAX_FACES,memory*1000000);
   const units=new Map([['micron',.001],['millimeter',1],['centimeter',10],['inch',25.4],['foot',304.8],['meter',1000]]);
-  const tooLarge='Bu model çok büyük. Parçaları ayırın veya üçgen sayısını 850.000’in altına düşürün.';
+  const tooLarge='Modelin geometrisi bu cihazda işlenemeyecek kadar karmaşık. Daha az üçgenle dışa aktarın veya parçaları ayırın.';
   const invalid='Model verisi eksik veya bozuk. Dosyayı yeniden dışa aktarın.';
   const empty='Baskıya uygun bir üçgen ağı bulunamadı. Geometri içeren bir STL veya 3MF seçin.';
   class ModelError extends Error {}
@@ -35,14 +41,8 @@ function createMeshParser({inflateSync,SaxesParser}){
     const size=84+50*count;
     if(count&&size<=data.length&&(size===data.length||data.length-size<512)){
       check(count<=MAX_FACES,tooLarge);
-      const xyz=new Float64Array(count*9);
-      for(let face=0,i=0;face<count;face++){
-        const off=96+face*50;
-        for(let j=0;j<9;j++){
-          const v=view.getFloat32(off+j*4,true);check(finite(v));xyz[i++]=v;
-        }
-      }
-      return {xyz};
+      // Büyük ikili STL'ler için dokuz koordinatın ikinci bir kopyasını tutma.
+      return {view,count};
     }
     const header=new TextDecoder().decode(data.subarray(0,256)).trimStart();
     check(/^solid(\s|$)/i.test(header),'STL başlığı veya üçgen sayısı geçersiz. ASCII ya da ikili STL yükleyin.');
@@ -112,7 +112,8 @@ function createMeshParser({inflateSync,SaxesParser}){
       const from=o+30+u16(o+26)+u16(o+28);
       check(from+compressed<=e);
       used+=length;
-      check(length>0&&used<=96*MB,'Açılan 3MF model verisi 96 MB sınırını aşıyor.');
+      check(length>0&&compressed>0&&(method!==0||compressed===length),'3MF kayıt uzunluğu geçersiz.');
+      check(used<=xmlBudget,'3MF içeriği bu cihazda güvenle açılamayacak kadar büyük. Modeli daha az parçayla dışa aktarın.');
       const raw=data.subarray(from,from+compressed);
       const content=method===0?raw:inflateSync(raw,{out:new Uint8Array(length+1)});
       check(content.length===length&&crc(content)===part.crc,'3MF arşivi bozuk. Modeli yeniden dışa aktarın.');
@@ -181,10 +182,10 @@ function createMeshParser({inflateSync,SaxesParser}){
           check(current&&!current.xyz);
           vertices=new Numbers();indices=new Numbers(Uint32Array);
         }else if(key==='vertex'&&parent==='vertices'){
-          check(++points<=MAX_FACES*3,tooLarge);
+          check(++points<=expandedBudget*3,tooLarge);
           vertices.put(num(a.x)*unit,num(a.y)*unit,num(a.z)*unit);
         }else if(key==='triangle'&&parent==='triangles'){
-          check(++faces<=MAX_FACES,tooLarge);
+          check(++faces<=expandedBudget,tooLarge);
           indices.put(id(a.v1),id(a.v2),id(a.v3));
         }else if((key==='component'&&parent==='components')||(key==='item'&&parent==='build')){
           check(++references<=50000,tooLarge);
@@ -219,7 +220,7 @@ function createMeshParser({inflateSync,SaxesParser}){
       const m=compose(ref.matrix,above);
       if(obj.xyz){
         check(!obj.refs.length&&obj.indices.length>0,empty);
-        expanded+=obj.indices.length/3;check(expanded<=MAX_FACES,tooLarge);
+        expanded+=obj.indices.length/3;check(expanded<=expandedBudget,tooLarge);
         part.solids.push(analyze(obj.xyz,obj.indices,m));
       }else{
         check(obj.refs.length,empty);
@@ -235,8 +236,8 @@ function createMeshParser({inflateSync,SaxesParser}){
     return {format:'3MF',unit:root.unit,parts,skipped};
   }
 
-  function analyze(xyz,indices,m){
-    const n=indices?indices.length:xyz.length/3;
+  function analyze(xyz,indices,m,view,count){
+    const n=view?count*3:indices?indices.length:xyz.length/3;
     check(n>=3&&n%3===0&&n<=MAX_FACES*3);
     const tri=new Float32Array(n*3),bits=new Uint32Array(tri.buffer);
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],origin=[0,0,0];
@@ -261,8 +262,11 @@ function createMeshParser({inflateSync,SaxesParser}){
     for(let i=0;i<n;i+=3){
       for(let j=i;j<i+3;j++){
         const a=(indices?indices[j]:j)*3;
-        check(a+2<xyz.length,'3MF üçgeninde geçersiz köşe numarası.');
-        const x=xyz[a],y=xyz[a+1],z=xyz[a+2];
+        if(!view)check(a+2<xyz.length,'3MF üçgeninde geçersiz köşe numarası.');
+        const offset=96+(i/3)*50+(j-i)*12;
+        const x=view?view.getFloat32(offset,true):xyz[a];
+        const y=view?view.getFloat32(offset+4,true):xyz[a+1];
+        const z=view?view.getFloat32(offset+8,true):xyz[a+2];
         for(let k=0;k<3;k++){
           const p=x*m[k]+y*m[k+3]+z*m[k+6]+m[k+9];
           check(finite(p));if(!j)origin[k]=p;
@@ -294,11 +298,11 @@ function createMeshParser({inflateSync,SaxesParser}){
   }
   function parse(data,format){
     if(data instanceof ArrayBuffer)data=new Uint8Array(data);
-    check(data instanceof Uint8Array&&data.length&&data.length<=48*MB,'En fazla 48 MB boyutunda, boş olmayan bir model seçin.');
+    check(data instanceof Uint8Array&&data.length,'Boş olmayan bir model seçin.');
     if(format==='3MF')return read3mf(data);
     check(format==='STL','STL veya 3MF dosyası seçin.');
-    const {xyz}=stl(data);
-    return {format:'STL',unit:'millimeter',skipped:0,parts:[{name:'',solids:[analyze(xyz,null,identity)]}]};
+    const {xyz,view,count}=stl(data);
+    return {format:'STL',unit:'millimeter',skipped:0,parts:[{name:'',solids:[analyze(xyz,null,identity,view,count)]}]};
   }
   function read(bytes,format){
     try{return {result:parse(bytes,format)}}
