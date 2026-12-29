@@ -119,11 +119,17 @@ const TaiGitHub=(()=>{
       if(body)headers['Content-Type']='application/json';
       return request(api+route,{signal,headers,method,body:body?JSON.stringify(body):undefined});
     }
-    const info=await call('');
-    check(info?.full_name?.toLowerCase()===repo.toLowerCase()&&info.private===false,
-      'Yayın için sdemiroglu/Sin3DTasarim deposu herkese açık olmalıdır.');
-    check(!info.archived&&info.permissions?.push!==false,'Bu hesap depoya yazamıyor. GitHub yazma yetkinizi kontrol edin.');
-    check(info.default_branch!==branch,'Arşiv dalı sitenin varsayılan dalı olamaz.');
+    let admin=false;
+    async function checkRepo(){
+      const info=await call('');
+      admin=false;
+      check(info?.full_name?.toLowerCase()===repo.toLowerCase()&&info.private===false,
+        'Yayın için sdemiroglu/Sin3DTasarim deposu herkese açık olmalıdır.');
+      check(!info.archived&&info.permissions?.push!==false,'Bu hesap depoya yazamıyor. GitHub yazma yetkinizi kontrol edin.');
+      check(typeof info.default_branch==='string'&&info.default_branch!==branch,'Arşiv dalı sitenin varsayılan dalı olamaz.');
+      admin=info.permissions?.admin===true;
+    }
+    await checkRepo();
     async function state(){
       let ref;
       try{ref=await call('/git/ref/heads/'+branch)}catch(e){
@@ -160,18 +166,41 @@ const TaiGitHub=(()=>{
         entries.push({path:posterPath(row.key),type:'blob',mode:'100644',sha:await blob(poster.split(',')[1])});
       }
       progress(count,count,'dizin');
-      for(let attempt=0;attempt<3;attempt++){
-        const {head,tree,models}=await state();
+      return changeArchive('Arşive model ekle',models=>{
         const present=models.find(m=>m.key===row.key);
         if(present){
           check(present.size===row.size&&present.name===row.name&&present.hashes.join()===row.hashes.join(),'Aynı kayıt numarası başka bir modele ait. Değişiklik yapılmadı.');
-          return snapshot(models,head);
+          return null;
         }
-        const next=[row,...models];
+        return {next:[row,...models],entries};
+      });
+    }
+    async function removeModel(selected){
+      const wanted=parse({version:1,models:[selected]})[0];
+      return changeArchive('Modeli arşivden sil',async models=>{
+        // Her denemede yetkiyi GitHub'dan doğrula. Aynı adlı diğer ürünlere dokunma.
+        await checkRepo();
+        check(admin,'GitHub’dan silmek için depo yöneticisi yetkisi gerekir.');
+        const row=models.find(m=>m.key===wanted.key);
+        check(row&&JSON.stringify(row)===JSON.stringify(wanted),
+          'Seçilen model GitHub’da değişmiş veya kaldırılmış. Arşivi yenileyin.');
+        const paths=row.hashes.map((_,i)=>path(row,i));
+        if(row.poster)paths.push(posterPath(row.key));
+        return {next:models.filter(m=>m.key!==row.key),
+          entries:paths.map(path=>({path,mode:'100644',type:'blob',sha:null}))};
+      });
+    }
+    // Dosya parçaları, önizleme ve dizin tek commit ile birlikte değişir.
+    async function changeArchive(message,plan){
+      for(let attempt=0;attempt<3;attempt++){
+        const {head,tree,models}=await state();
+        const change=await plan(models);
+        if(!change)return snapshot(models,head);
+        const {next,entries}=change;
         const changed=await call('/git/trees','POST',{...(tree?{base_tree:tree}:{}),tree:[...entries,
           {path:index,mode:'100644',type:'blob',content:JSON.stringify({version:1,models:next})}]});
         check(oid(changed.sha));
-        const commit=await call('/git/commits','POST',{message:'Tai_Soft 3D · Arşive model ekle',tree:changed.sha,parents:head?[head]:[]});
+        const commit=await call('/git/commits','POST',{message:'Tai_Soft 3D · '+message,tree:changed.sha,parents:head?[head]:[]});
         check(oid(commit.sha));
         try{
           const ref=head?await call('/git/refs/heads/'+branch,'PATCH',{sha:commit.sha,force:false}):
@@ -184,7 +213,8 @@ const TaiGitHub=(()=>{
         }
       }
     }
-    return {upload,latest:async()=>{const s=await state();return snapshot(s.models,s.head||branch)}};
+    return {upload,removeModel,get admin(){return admin},
+      latest:async()=>{const s=await state();return snapshot(s.models,s.head||branch)}};
   }
   // localStorage yalnızca sekmelerin çıkışı hemen algılaması için rastgele bir
   // kayıt kimliği tutar. Erişim anahtarı, URL ve yedeklere hiç eklenmez.
@@ -246,13 +276,15 @@ const TaiGitHub=(()=>{
       if(signal.aborted||current()!==id)return null;
       // Çevrimdışı açılışta kimliği kaybetme. İlk GitHub isteğinde yetkiyi
       // tekrar denetle ve geçici hatalarda bir sonraki istekle yeniden dene.
-      let pending=null;
+      let pending=null,actor=null;
       function verified(){
-        if(!pending)pending=authorize(secret,signal).catch(e=>{pending=null;throw e});
+        if(!pending)pending=authorize(secret,signal).then(value=>actor=value).catch(e=>{pending=null;throw e});
         return pending;
       }
       return {id,actor:{
+        get admin(){return actor?.admin===true},
         latest:async()=>(await verified()).latest(),
+        removeModel:async row=>(await verified()).removeModel(row),
         upload:async(...args)=>(await verified()).upload(...args)
       }};
     }

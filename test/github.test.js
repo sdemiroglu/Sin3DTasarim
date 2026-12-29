@@ -8,6 +8,7 @@ const api='https://api.github.com/repos/'+target,raw='https://raw.githubusercont
 const example='github'+'_pat_'+'test';
 const fake=()=>{
   const objects=new Map(),calls=[],errors=[];
+  const permissions={push:true,admin:true};
   let next=0,head=null;
   const add=obj=>{const sha=(++next).toString(16).padStart(40,'0');objects.set(sha,obj);return sha};
   const response=(value,status=200)=>new Response(Buffer.isBuffer(value)?value:JSON.stringify(value),{status});
@@ -30,13 +31,18 @@ const fake=()=>{
       const route=path.slice(api.length),body=opts.body?JSON.parse(opts.body):null;
       if(auth)assert.equal(auth,'Bearer '+example);
       if(body)assert.ok(auth);
-      if(!route)return response({private:false,full_name:target,default_branch:'main',permissions:{push:true}});
+      if(!route)return response({private:false,full_name:target,default_branch:'main',permissions});
       if(route==='/git/ref/heads/'+branch)return head?response({object:{sha:head}}):none();
       if(route==='/git/blobs')return response({sha:add(Buffer.from(body.content,'base64'))},201);
       if(route.startsWith('/git/blobs/'))return response({encoding:'base64',content:objects.get(route.split('/').pop()).toString('base64')});
       if(route==='/git/trees'){
         const tree={...objects.get(body.base_tree)};
-        for(const row of body.tree)tree[row.path]=row.sha||add(Buffer.from(row.content));
+        for(const row of body.tree){
+          if(row.sha===null){
+            if(!Object.hasOwn(tree,row.path))return response({},422);
+            delete tree[row.path];
+          }else tree[row.path]=row.sha||add(Buffer.from(row.content));
+        }
         return response({sha:add(tree)},201);
       }
       if(route.startsWith('/git/trees/')){
@@ -56,7 +62,8 @@ const fake=()=>{
       head=body.sha;return response({object:{sha:head}});
     }catch(e){errors.push(e);throw e}
   }
-  return {calls,fetch,errors};
+  return {calls,fetch,errors,permissions,
+    paths:()=>Object.keys(objects.get(objects.get(head).tree))};
 };
 function client(fetch){
   let time=100000;
@@ -119,5 +126,72 @@ test('Yarım yükleme dizine eklenmez, çıkış yapıldıktan sonra yazılamaz'
   const row=model(gh,'Model.stl',data.length);
   await assert.rejects(writer.upload(row,f),/reddetti/);assert.equal((await gh.browse()).length,0);
   ctl.abort();await assert.rejects(writer.upload(row,f),/kapatıldı/);
+  assert.equal(s.errors.length,0);
+});
+test('Yönetici parçalı modeli, önizlemesini ve genel kaydını tek işlemde siler. Aynı adlı ürün korunur',async()=>{
+  const s=fake(),gh=client(s.fetch),actor=await owner(gh);
+  const file=new Blob([Buffer.alloc(8*1024*1024+8,32)]);
+  const row=model(gh,'Dişli.3mf',file.size);
+  await actor.upload(row,file,'data:image/png;base64,AQID');
+  const other=model(gh,row.name,9);
+  await actor.upload(other,new Blob(['other one']),'data:image/png;base64,AQID');
+  assert.equal(s.paths().filter(p=>p.includes(row.key)).length,3);
+  const selected=(await actor.latest()).find(m=>m.key===row.key);
+  const split=s.calls.length;
+  const next=await actor.removeModel(selected);
+  assert.equal(next.length,1);assert.equal(next[0].key,other.key);
+  assert.equal(s.calls.slice(split).filter(r=>r.method==='PATCH').length,1);
+  assert.equal(s.paths().filter(p=>p.includes(row.key)).length,0);
+  assert.equal(s.paths().filter(p=>p.includes(other.key)).length,2);
+  const remaining=await client(s.fetch).browse();
+  assert.equal(remaining.length,1);
+  assert.equal(await (await gh.download(remaining[0])).text(),'other one');
+  await actor.removeModel(remaining[0]);
+  assert.deepEqual(s.paths(),['taisoft-arsiv.json']);
+  assert.equal((await gh.browse()).length,0);assert.equal(s.errors.length,0);
+});
+test('Silme sırasında yönetici yetkisi yeniden denetlenir. Değişen kayda ve doğrulanmamış yetkiye yazılmaz',async()=>{
+  const s=fake(),gh=client(s.fetch),actor=await owner(gh);
+  const [m]=await actor.upload(model(gh,'Ürün.stl',3),new Blob(['ABC']));
+  assert.equal(actor.admin,true);
+  const split=s.calls.length;
+  await assert.rejects(actor.removeModel({...m,name:'başka.stl'}),/değişmiş/);
+  await assert.rejects(actor.removeModel({...m,hashes:['a'.repeat(64)]}),/değişmiş/);
+  s.permissions.admin=false;
+  await assert.rejects(actor.removeModel(m),/yöneticisi/);
+  assert.equal(actor.admin,false);
+  delete s.permissions.admin;
+  const writer=await owner(gh);
+  assert.equal(writer.admin,false);
+  await assert.rejects(writer.removeModel(m),/yöneticisi/);
+  assert.ok(s.calls.slice(split).every(r=>r.method==='GET'));
+  assert.equal((await gh.browse()).length,1);assert.equal(s.errors.length,0);
+});
+test('Silme sırasında eşzamanlı eklenen kayıt korunur ve dal zorlanmaz',async()=>{
+  const s=fake(),other=client(s.fetch),second=await owner(other);
+  let conflict=false;
+  const gh=client(async(url,opts)=>{
+    if(conflict&&opts.method==='PATCH'){
+      conflict=false;
+      await second.upload(model(other,'Yeni.stl',1),new Blob(['X']));
+    }
+    return s.fetch(url,opts);
+  });
+  const admin=await owner(gh);
+  const [selected]=await admin.upload(model(gh,'Eski.stl',1),new Blob(['Y']));
+  conflict=true;
+  await admin.removeModel(selected);
+  const after=await other.browse();
+  assert.equal(after.length,1);assert.equal(after[0].name,'Yeni.stl');
+  assert.equal(s.paths().some(p=>p.includes(selected.key)),false);
+  assert.equal(s.errors.length,0);
+});
+test('Dal değişikliği reddedilirse genel model ve önizleme silinmez',async()=>{
+  const s=fake(),gh=client(async(url,o)=>o.method==='PATCH'?new Response('{}',{status:403}):s.fetch(url,o));
+  const actor=await owner(gh);
+  const [m]=await actor.upload(model(gh,'Korunan.stl',1),new Blob(['K']),'data:image/png;base64,AQID');
+  await assert.rejects(actor.removeModel(m),/reddetti/);
+  assert.equal((await gh.browse())[0].key,m.key);
+  assert.equal(s.paths().filter(p=>p.includes(m.key)).length,2);
   assert.equal(s.errors.length,0);
 });

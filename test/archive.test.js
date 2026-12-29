@@ -243,3 +243,68 @@ test('Depolama engellendiğinde geçici giriş uyarısı görünür, anahtar sak
   assert.equal(d.values.size,0);assert.equal(d.db.tables.sessions.size,0);
   assert.equal((await d.open()).api.publishing(),false);
 });
+
+async function removalPage({admin=true,remoteOnly=false,fail=false}={}){
+  const db=fixtureDB(),local=fixture(db);
+  const model={key:'a'.repeat(32),name:'disli.stl',created:Date.now(),size:123,poster:true};
+  let id;
+  if(!remoteOnly){
+    const {row}=await ingest(local.api,file(model.name));id=row.id;
+    await local.api.saveItem(row,null,2);
+    db.tables.models.get(id).cloudKey=model.key;
+  }
+  const calls=[];
+  const actor={admin,latest:async()=>[model],removeModel:async m=>{
+    calls.push(m.key);if(fail)throw Error('İşlem reddedildi.');return [];
+  }};
+  const dialogs=[];
+  const page=fixture(db,{
+    TaiGitHub:{saved:{current:()=>1,restore:async()=>({actor,id:1})},picture:()=>'/resim.png'},
+    showDialog(title){dialogs.push(title)},closeDialog(){dialogs.push('closed')}
+  });
+  page.$('arsiv').hidden=false;
+  await page.$('githubRefresh').onclick();
+  return {...page,calls,dialogs,id:id||'gh-'+model.key};
+}
+test('Silme onay gerektirir, iptal verileri korur. Onay dosya, önizleme ve fiyat satırını temizler',async()=>{
+  const p=await removalPage(),{$,id,calls,dialogs}=p;
+  const {models,files,posters}=p.indexedDB.tables;
+  assert.equal($('githubBadge').textContent,'Yönetici');
+  assert.match($('archiveGrid').innerHTML,/Cihazdan ve GitHub’dan sil/);
+  await p.action(id,'delete-cloud');
+  assert.equal(dialogs[0],'Cihazdan ve GitHub’dan sil');
+  await $('cancelRemoval').onclick();
+  assert.equal(calls.length,0);assert.equal($('listCount').textContent,1);
+  assert.equal(models.size+files.size+posters.size,3);
+  await p.action(id,'delete-cloud');await $('confirmRemoval').onclick();
+  assert.deepEqual(calls,['a'.repeat(32)]);
+  assert.equal(models.size+files.size+posters.size,0);
+  assert.equal($('listCount').textContent,0);assert.equal($('archiveCount').textContent,0);
+});
+test('GitHub hatası sırasında fiyat satırı, önizleme ve yerel model korunur',async()=>{
+  const p=await removalPage({fail:true}),{$,id}=p;
+  await p.action(id,'delete-cloud');await $('confirmRemoval').onclick();
+  const {files,models,posters}=p.indexedDB.tables;
+  assert.ok(files.has(id)&&posters.has(id));assert.equal(models.get(id).item.qty,2);
+  assert.equal($('archiveCount').textContent,1);assert.equal($('listCount').textContent,1);
+  assert.match($('githubError').textContent,/korundu/);
+  assert.equal($('githubRefresh').disabled,false);
+});
+test('Yönetici yalnız GitHub’daki modeli indirmeden silebilir. Yayıncı bu işlemi başlatamaz',async()=>{
+  const p=await removalPage({remoteOnly:true}),{$,id}=p;
+  assert.match($('archiveGrid').innerHTML,/GitHub’dan sil/);
+  await p.action(id,'delete-cloud');await $('confirmRemoval').onclick();
+  assert.equal(p.calls.length,1);assert.equal($('archiveCount').textContent,0);
+  const guest=await removalPage({remoteOnly:true,admin:false});
+  assert.doesNotMatch(guest.$('archiveGrid').innerHTML,/delete-cloud/);
+  await guest.action(guest.id,'delete-cloud');
+  assert.equal(guest.dialogs.length+guest.calls.length,0);
+});
+test('Yönetici sadece yerel kopyayı kaldırdığında GitHub’daki ürün eskisi gibi listelenir',async()=>{
+  const p=await removalPage();
+  await p.action(p.id,'delete-cloud');await p.$('deleteOnlyLocal').onclick();
+  assert.equal(p.calls.length,0);
+  assert.equal(p.indexedDB.tables.files.size,0);
+  assert.equal(p.$('archiveCount').textContent,1);assert.equal(p.$('listCount').textContent,0);
+  assert.match(p.$('archiveGrid').innerHTML,/data-model="gh-/);
+});

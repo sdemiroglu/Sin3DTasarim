@@ -547,6 +547,13 @@ dialog.large:has(.photo-editor){width:min(880px,94vw)}
 .archive-price small,.archive-price span{display:block;font-size:12px;color:var(--muted)}
 .archive-price small{color:#344361;font-weight:630}
 .archive-actions{gap:6px}
+.archive-card [data-archive="delete-cloud"]{margin-top:3px;background:#fff4f4;color:#ab282b;white-space:normal;padding-inline:8px}
+.archive-card [data-archive="delete-cloud"]:hover:not(:disabled){background:#ffe5e5}
+.archive-card[aria-busy="true"]{opacity:.72}
+.btn.confirm-removal{background:#b6242b;color:#fff;white-space:normal}
+.btn.confirm-removal:hover:not(:disabled){background:#96171e}
+#deleteOnlyLocal{margin-top:8px}
+#dialogBody #confirmRemoval{flex:auto}
 .archive-card .archive-actions{margin-bottom:3px}
 .archive-card .archive-actions .btn{flex:1}
 .archive-card .iconbtn,.archive-row .iconbtn{height:40px;width:40px;flex:none}

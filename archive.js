@@ -4,6 +4,7 @@ const ModelArchive=(()=>{
   const github=typeof TaiGitHub==='undefined'?null:TaiGitHub;
   let publisher=null,session=null,catalog=[],lastRead=0,listRequest=null,sending=false,progress='';
   let restoring=null,savedId=null,sessionNote='';
+  let deletingKey=null;
   const jobs=new Map();
   const tables=['models','files','posters'];
   let pendingDB=null,rows=[],generation=0,limit=12,showList=false;
@@ -80,6 +81,19 @@ const ModelArchive=(()=>{
   }
   function remove(id){
     return transaction(tables,'readwrite',store=>{for(const name of tables)store(name).delete(id)});
+  }
+  // Yalnızca aynı GitHub kaydına bağlı kopyaları ve fiyat satırlarını temizle.
+  function removeLinked(key){
+    return transaction(tables,'readwrite',(store,done,fail)=>{
+      const req=store('models').getAll();
+      req.onsuccess=()=>{
+        try{
+          const linked=req.result.filter(r=>r.cloudKey===key);
+          for(const row of linked)for(const name of tables)store(name).delete(row.id);
+          done(linked.length);
+        }catch(e){fail(e)}
+      };
+    });
   }
   function storageError(e){
     if(e?.name==='QuotaExceededError')return 'Arşivde yeterli boş alan yok. Dosyanızı saklayın ve cihazda yer açın.';
@@ -180,15 +194,17 @@ const ModelArchive=(()=>{
   }
   function card(row){
     const busy=processing.has(row.id),q=quote(row),queued=jobs.has(row.id);
-    const label=row.cloud?(row.remoteOnly?'GitHub':'GitHub ve cihaz'):queued?'Gönderiliyor…':row.cloudKey?'Yayın kontrolü gerekli':'Bu cihaz';
-    return '<article class="card archive-card" data-model="'+row.id+'">'+preview(row)+
+    const adminDelete=publisher?.admin&&row.cloud,removing=deletingKey&&row.cloudKey===deletingKey;
+    const label=removing?'Siliniyor…':row.cloud?(row.remoteOnly?'GitHub':'GitHub ve cihaz'):queued?'Gönderiliyor…':row.cloudKey?'Yayın kontrolü gerekli':'Bu cihaz';
+    return '<article class="card archive-card" data-model="'+row.id+'"'+(removing?' inert aria-busy="true"':'')+'>'+preview(row)+
       '<div class="archive-body"><h2 title="'+esc(row.name)+'">'+esc(row.name)+'</h2>'+
       '<p>'+bytes(row.size)+' · '+dateText(row.created)+'</p><p class="archive-location">'+label+'</p><p>'+detail(row,q)+'</p>'+
       '<div class="archive-stats">'+(busy?'Model inceleniyor…':row.remoteOnly?'<p>Ölçüler ve fiyat, model açıldığında hesaplanır.</p>':priceLine(q))+'</div>'+
       '<div class="archive-actions">'+action('open',row.parts||row.remoteOnly?'rotate-3d':'refresh-cw',row.parts||row.remoteOnly?'Görüntüle':'Tekrar dene','border',busy)+
-      action('download','download','Dosyayı indir','icon')+(row.remoteOnly?'':action('delete','trash-2','Cihazdan sil','icon',busy||queued))+'</div>'+
+      action('download','download','Dosyayı indir','icon')+(row.remoteOnly||adminDelete?'':action('delete','trash-2','Cihazdan sil','icon',busy||queued))+'</div>'+
       (publisher&&!row.cloud&&row.parts&&!queued?action('publish','upload','GitHub’da yayınla','border',busy):'')+
       action(row.item?'list':'add',row.item?'check':'plus',row.item?'Fiyat listesinde · Gör':'Fiyat listesine ekle',row.item?'border':'primary',busy||(!row.remoteOnly&&!row.item&&!!q.error))+
+      (adminDelete?action('delete-cloud','trash-2',row.remoteOnly?'GitHub’dan sil':'Cihazdan ve GitHub’dan sil','danger',busy||queued||sending):'')+
       '</div></article>';
   }
   function priceRow(row,q){
@@ -311,16 +327,15 @@ const ModelArchive=(()=>{
     const act=b.dataset.archive;
     if(act==='models'||act==='list'){switchView(act==='list');return}
     const ref=b.closest('[data-model]').dataset.model,row=rows.find(r=>String(r.id)===String(ref));
-    if(!row)return;
+    if(!row||(deletingKey&&row.cloudKey===deletingKey))return;
     const id=row.id;
     if(act==='publish'){publishSelection([row]);return}
-    if(row.remoteOnly){await fetchModel(row,act,b);return}
+    if(act==='delete-cloud'){confirmRemoval(row);return}
     if(act==='delete'){
-      if(jobs.has(id))return;
-      ask('Cihazdan sil','“'+row.name+'” dosyası, önizlemesi ve varsa fiyat satırı bu tarayıcıdan silinsin mi? GitHub’daki kopya korunur.','Cihazdan sil',async()=>{
-        try{await remove(id);await refresh();notify('Model arşivden silindi.')}catch(e){alertText(storageError(e))}
-      });return;
+      if(row.remoteOnly||jobs.has(id)||processing.has(id))return;
+      ask('Cihazdan sil','“'+row.name+'” dosyası, önizlemesi ve varsa fiyat satırı bu tarayıcıdan silinsin mi? GitHub’daki kopya korunur.','Cihazdan sil',()=>removeLocal(id));return;
     }
+    if(row.remoteOnly){await fetchModel(row,act,b);return}
     try{
       b.disabled=true;
       if(act==='add'){await saveItem(row,null);notify('3D Fiyat Listesi’ne eklendi.');return}
@@ -332,6 +347,51 @@ const ModelArchive=(()=>{
     }catch(e){alertText(storageError(e))}
     finally{b.disabled=false}
   }
+  async function removeLocal(id){
+    try{await remove(id);await refresh();notify('Model bu cihazdan silindi.')}catch(e){alertText(storageError(e))}
+  }
+  function confirmRemoval(row){
+    const current=publisher;
+    if(!current?.admin||!row.cloud||sending||processing.has(row.id)||jobs.has(row.id))return;
+    const title=row.remoteOnly?'GitHub’dan sil':'Cihazdan ve GitHub’dan sil';
+    showDialog(title,
+      '<p><strong>'+esc(row.name)+'</strong> · '+bytes(row.size)+'</p>'+
+      '<p class="note">Model ve önizlemesi herkese açık GitHub arşivinden kaldırılacak.'+
+      (row.remoteOnly?'':' Bu tarayıcıdaki dosya, önizleme ve varsa fiyat satırı da silinecek.')+'</p>'+
+      '<p class="hint">Git geçmişi, kayıtlı teklifler ve diğer cihazlara önceden indirilen kopyalar korunur.</p>'+
+      (row.remoteOnly?'':'<button type="button" class="btn text small" id="deleteOnlyLocal">Yalnızca cihazdan sil</button>')+
+      '<div class="buttons"><button class="btn border" id="cancelRemoval">Vazgeç</button>'+
+      '<button class="btn confirm-removal" id="confirmRemoval">'+icon('trash-2')+(row.remoteOnly?'GitHub’dan sil':'İkisinden de sil')+'</button></div>');
+    on('cancelRemoval',closeDialog);
+    if(!row.remoteOnly)on('deleteOnlyLocal',()=>{closeDialog();return removeLocal(row.id)});
+    on('confirmRemoval',()=>{closeDialog();return removeEverywhere(row,current)});
+  }
+  async function removeEverywhere(row,current){
+    checkSession();
+    if(current!==publisher||!current.admin||sending||processing.has(row.id)||jobs.has(row.id))return;
+    const key=row.cloud.key;
+    sending=true;deletingKey=key;listRequest?.abort();listRequest=null;
+    progress=row.name+' · GitHub’dan siliniyor…';syncError();syncStatus();render();
+    try{
+      const next=await current.removeModel(row.cloud);
+      if(current!==publisher)return;
+      catalog=next;lastRead=Date.now();
+      try{
+        const count=await removeLinked(key);
+        notify(count?'Model bu cihazdan ve GitHub arşivinden silindi.':'Model GitHub arşivinden silindi.');
+      }catch{
+        syncError('GitHub’dan silindi. Cihazdaki kopya silinemedi. Model kartından Cihazdan sil işlemini tekrar deneyin.');
+      }
+    }catch(e){
+      if(current!==publisher)return;
+      if(e.status===401){await disconnect('expired');return}
+      syncError(e.message+' Silme işlemi doğrulanamadı. Bu cihazdaki kayıtlar korundu. Arşivi yenileyin.');
+      notify('GitHub’dan silme doğrulanamadı. Cihazdaki kayıtlar korundu.');
+    }finally{
+      deletingKey=null;sending=false;progress='';syncStatus();await refresh();
+      if(jobs.size&&publisher)sendQueue();
+    }
+  }
   function publishable(){
     return rows.filter(r=>!r.cloud&&!r.remoteOnly&&r.parts&&!jobs.has(r.id)&&!processing.has(r.id));
   }
@@ -341,7 +401,7 @@ const ModelArchive=(()=>{
   function syncStatus(){
     if(!github)return;
     const connected=!!publisher,candidates=publishable().length;
-    set('githubBadge',restoring?'Oturum kontrol ediliyor…':connected?'Yayıncı etkin':'Herkese açık');
+    set('githubBadge',restoring?'Oturum kontrol ediliyor…':publisher?.admin?'Yönetici':connected?'Yayıncı etkin':'Herkese açık');
     set('githubStatus',progress||(listRequest?'Arşiv yenileniyor…':
       (lastRead?catalog.length+' genel model · '+new Date(lastRead).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' itibarıyla':'Henüz eşitlenmedi')));
     $('githubRefresh').disabled=!!restoring||!!listRequest||sending;
@@ -450,7 +510,7 @@ const ModelArchive=(()=>{
     const names=selected.map(r=>'<li>'+esc(r.name)+' · '+bytes(r.size)+'</li>').join('');
     showDialog('GitHub’da yayınla','<p>'+selected.length+' model ve önizlemeleri <b>'+github.repo+
       '</b> deposuna eklenecek. Herkes dosyaları görebilir ve indirebilir.</p><ul class="github-selection">'+names+
-      '</ul><p class="note">Özel dosyaları paylaşmayın. Bu cihazdan silmek GitHub’daki kopyaları veya geçmişi silmez.</p>'+
+      '</ul><p class="note">Özel dosyaları paylaşmayın. GitHub arşivinden silinen dosyalar Git geçmişinde kalabilir.</p>'+
       '<div class="buttons"><button class="btn border" id="githubBack">Vazgeç</button><button class="btn primary" id="githubYes">Herkese açık yayınla</button></div>');
     on('githubBack',closeDialog);
     on('githubYes',()=>{closeDialog();if(publisher===current)enqueue(selected)});
