@@ -139,7 +139,7 @@ function setMode(m,focus=false){
   $('upload').innerHTML=icon('upload')+(isModel?'Model yükle':'Yükle');
   if(isModel){
     set('sourceTitle','3D modelden hesapla');
-    set('sourceDesc','STL veya 3MF dosyanızı seçin. Yüklenen modeller bu tarayıcıdaki arşive eklenir.');
+    set('sourceDesc',ModelArchive.publishing()?'Yayıncı oturumu açık. Yüklediğiniz STL ve 3MF dosyaları GitHub’da herkese açık yayınlanır.':'STL veya 3MF dosyanızı seçin. Giriş yapmadan yüklediğiniz modeller bu tarayıcıda kalır.');
   }
   showMediaThumbnail();
   if(m==='manual'&&focus)$('grams').focus({preventScroll:true});
@@ -423,7 +423,8 @@ async function importData(file){
 function guide(){
   showDialog('Kullanım rehberi','<div class="help"><h3>Ürün fotoğrafı</h3><p>Baskıya dokunun. Nesneler birleşiyorsa Renk veya Çiz ile ayırın. Ekle ve Sil ile düzeltip Sadece seçim görünümünde kontrol edin. Bilinen yüksekliği mm olarak girin. Yalnız seçili pikseller ölçüme alınır.</p><h3>Filament fiyatları</h3><p>Fiyatlar menüsünden stoklu tek makara fiyatlarını karşılaştırın. Belirli bir ürünü seçin veya birim fiyatı elle girin. Otomatik tutar en düşük izlenen stoklu üründen gelir. Eski teklifler fiyat değişiminden etkilenmez.</p>'+
     '<h3>STL/3MF Arşivi</h3><p>Hesaplayıcıdan yüklediğiniz modeller de arşive eklenir. Birden çok dosya için arşivde Model yükle düğmesini kullanın. Önizlemeye dokunarak modeli döndürün, STL birimini kontrol edin veya 3MF içinden bir parça seçin. Doluluk, duvar, destek ve malzeme ayarlarını değiştirip Hesaba aktar ile ayrıntılı maliyeti görün.</p>'+
-    '<h3>3D Fiyat Listesi</h3><p>Arşivde Fiyat listesine ekle ile modelleri bir araya getirin. Adedi listeden değiştirin. Görüntüleyicide Listeyi güncelle ile özel ayarları kaydedin. Her satır ayrı bir baskı işi sayılır. Tahminleri dilimleyiciyle doğrulayın. Arşiv ve fiyat listesi bu tarayıcıda saklanır. JSON yedeğine dahil edilmez.</p>'+
+    '<h3>GitHub arşivi</h3><p>Yayınlanan STL ve 3MF dosyalarını her cihazda giriş yapmadan görebilir ve indirebilirsiniz. Yayıncı girişi yalnızca depoya yazabilecek kişiler içindir. Bu oturumdayken yeni modeller herkese açık yayınlanır. Eski modelleri yayınlamak için ayrı onay verin. Özel dosyalarınızı yayınlamayın.</p>'+
+    '<h3>3D Fiyat Listesi</h3><p>Arşivde Fiyat listesine ekle ile modelleri bir araya getirin. Adedi listeden değiştirin. Görüntüleyicide Listeyi güncelle ile özel ayarları kaydedin. Her satır ayrı bir baskı işi sayılır. Tahminleri dilimleyiciyle doğrulayın. Fiyat listesi bu tarayıcıda saklanır. Modeller ve fiyat listesi JSON yedeğine dahil edilmez.</p>'+
     '<h3>Dilimleyici ekranı</h3><p>Toplam gramajı ve süreyi gösteren ekranı seçin. Okuma için özeti kırpmanız yararlı olur. Türkçe veya İngilizce değerleri kontrol edip aktarın.</p>'+
     '<h3>Elle giriş ve maliyetler</h3><p>Destekler dahil tek parçanın filamentini ve süresini yazın. Ondalıklar için virgül veya nokta kullanın. Binlik ayırıcı girmeyin. Fire karşılığı, tekrarlanan üretim maliyetinin başarı oranına bölünmesiyle bulunur.</p>'+
     '<h3>Teklif ve gerçek kâr</h3><p>Teklif oluştur ile müşteriyi ve teslim koşullarını ekleyin. Baskı tamamlandığında Tekliflerim bölümünden gerçek toplam maliyeti girin. Kâr, KDV hariç satıştan maliyet düşülerek hesaplanır.</p>'+
@@ -446,7 +447,7 @@ function route(){
   for(const id of tabs)$(id).hidden=id!==tab;
   all('nav a').forEach(a=>{if(a.hash==='#'+tab)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   if(tab==='teklifler')renderRecords();
-  if(tab==='arsiv')ModelArchive.refresh();
+  if(tab==='arsiv')ModelArchive.enter();
   window.scrollTo(0,0);
 }
 function init(){

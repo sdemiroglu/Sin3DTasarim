@@ -2,7 +2,7 @@
 from pathlib import Path
 import json,re,base64,hashlib,zipfile,sys
 root=Path(__file__).resolve().parents[1]
-out=root.parent/'TaiSoft_3D_v130_release'
+out=root.parent/'TaiSoft_3D_v140_release'
 out.mkdir(exist_ok=True,parents=True)
 (root/'.nojekyll').touch()
 def b64file(path):return base64.b64encode((root/path).read_bytes()).decode('ascii')
@@ -23,7 +23,7 @@ def bundle_models():
     (root/'models.js').write_text(combined,encoding='utf-8',newline='\n')
 bundle_models()
 if '--models-only' in sys.argv:sys.exit(0)
-assets=sorted([p for p in root.rglob('*') if p.is_file() and p.parent!=root/'assets/model' and (p.name in ('app.js','archive.js','models.js','viewer.js','geometry.js','core.js','mask.js','rates.js','prices.js','icons.js','media.js','pdf.js','style.css','manifest.webmanifest','index.html') or 'assets' in p.relative_to(root).parts) and p.suffix in ('.html','.css','.js','.ttf','.png','.woff2','.webp','.webmanifest','.gz','.stl','.3mf') and p.name!='sw.js'])
+assets=sorted([p for p in root.rglob('*') if p.is_file() and p.parent!=root/'assets/model' and (p.name in ('app.js','archive.js','github.js','models.js','viewer.js','geometry.js','core.js','mask.js','rates.js','prices.js','icons.js','media.js','pdf.js','style.css','manifest.webmanifest','index.html') or 'assets' in p.relative_to(root).parts) and p.suffix in ('.html','.css','.js','.ttf','.png','.woff2','.webp','.webmanifest','.gz','.stl','.3mf') and p.name!='sw.js'])
 key=hashlib.sha256(b''.join(p.read_bytes() for p in assets)).hexdigest()[:12]
 sw="""'use strict';
 // Önbellek anahtarı bu projenin yayın dizinine göre ayrılır.
@@ -68,13 +68,13 @@ html=html.replace('<script src="icons.js">',inlineJS+'<script src="icons.js">')
 def embedScript(m):return '<script>\n'+(root/m[1]).read_text(encoding='utf-8').replace('</script>','<\\/script>')+'\n</script>'
 html=re.sub(r'<script src="([a-z]+\.js)"></script>',embedScript,html)
 html=html.replace('</body>', '<!--\n'+'\n'.join(('LICENSE '+p.name+'\n'+p.read_text(encoding='utf-8')).replace('--','—') for p in sorted((root/'licenses').iterdir()))+'\n--></body>')
-dst=out/'TaiSoft_3D_Hesaplayici_v1.3.0.html'
+dst=out/'TaiSoft_3D_Hesaplayici_v1.4.0.html'
 dst.write_text(html,encoding='utf-8')
-zipname=out/'TaiSoft_3D_GitHub_v1.3.0.zip'
+zipname=out/'TaiSoft_3D_GitHub_v1.4.0.zip'
 with zipfile.ZipFile(zipname,'w',zipfile.ZIP_DEFLATED,compresslevel=8) as z:
  for p in sorted(root.rglob('*')):
   rel=p.relative_to(root)
-  keep=rel.parts[0] in ('assets','test','scripts','licenses','.github') or rel.name in ('.nojekyll','Fiyatlari_Yenile.cmd','README.md','manifest.webmanifest','index.html','style.css','models.js','viewer.js','geometry.js','core.js','media.js','mask.js','rates.js','prices.js','fiyatlar.json','icons.js','pdf.js','app.js','archive.js','sw.js')
+  keep=rel.parts[0] in ('assets','test','scripts','licenses','.github') or rel.name in ('.nojekyll','Fiyatlari_Yenile.cmd','README.md','manifest.webmanifest','index.html','style.css','models.js','viewer.js','geometry.js','core.js','media.js','mask.js','rates.js','prices.js','fiyatlar.json','icons.js','pdf.js','app.js','archive.js','github.js','sw.js')
   if p.is_file() and keep and not p.is_symlink() and '__pycache__' not in p.parts:z.write(p,rel.as_posix())
 with zipfile.ZipFile(zipname) as z:
  assert z.testzip() is None

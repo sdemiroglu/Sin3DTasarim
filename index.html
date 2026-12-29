@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
-  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.3.0</title>
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.4.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -35,6 +35,7 @@
   <div class="page-title"><div><h1>3D Baskı Hesaplayıcı</h1><p>Baskı maliyetinizi hesaplayın ve müşterinize fiyat teklifi hazırlayın.</p></div>
     <button class="btn border new" id="new"><i data-ico="plus"></i>Yeni hesap</button>
   </div>
+  <div id="publisherNotice" class="note" hidden>Yayıncı oturumu açık. Yeni STL ve 3MF modelleri GitHub’da herkese açık yayınlanır. <a href="#arsiv">Arşivi yönet</a></div>
   <div class="columns">
    <div class="input-column">
     <section class="card source" id="drop">
@@ -135,6 +136,21 @@
    <button class="btn primary new" id="archiveAdd"><i data-ico="upload"></i>Model yükle</button>
    <input type="file" id="archiveInput" multiple hidden accept=".stl,.3mf,model/stl,model/3mf">
   </div>
+  <div class="card github-panel">
+   <div class="github-summary">
+    <i data-ico="database"></i>
+    <div><h2>GitHub arşivi <span class="badge" id="githubBadge">Herkese açık</span></h2>
+     <p id="githubStatus" role="status">Modeller GitHub’dan alınıyor…</p>
+    </div>
+   </div>
+   <div class="buttons">
+    <button class="btn border small" id="githubRefresh"><i data-ico="refresh-cw"></i>Yenile</button>
+    <button class="btn primary small" id="githubPublishAll" hidden><i data-ico="upload"></i>Yerel modelleri yayınla</button>
+    <button class="btn border small" id="githubConnect"><i data-ico="lock-keyhole"></i>Yayıncı girişi</button>
+   </div>
+   <p id="githubNote">Ziyaretçiler arşivi görebilir. Giriş yapmadan yüklediğiniz dosyalar yalnızca bu cihazda kalır.</p>
+   <p id="githubError" class="note" role="alert" hidden></p>
+  </div>
   <div class="archive-toolbar">
    <div class="archive-switch" role="group" aria-label="Arşiv görünümü">
     <button id="showModels" aria-pressed="true">Modeller <span id="archiveCount">0</span></button>
@@ -163,7 +179,7 @@
    </div>
    <div id="priceRows"></div>
   </div>
-  <p class="hint archive-help"><i data-ico="lock-keyhole"></i><span>Dosyalar bu cihazdaki tarayıcıda saklanır. Tarayıcı verilerini silmeden önce modellerinizi indirin. Büyük dosyalarda boş alan ve bellek gereksinimi artar.</span></p>
+  <p class="hint archive-help"><i data-ico="info"></i><span>GitHub’daki modelleri herkes görebilir ve indirebilir. Cihazdaki kopyayı silmek GitHub’daki dosyayı kaldırmaz. Fiyat listeniz ve teklifleriniz bu tarayıcıda kalır.</span></p>
  </section>
  <section id="teklifler" hidden>
   <div class="page-title"><div><h1>Tekliflerim</h1><p>Teklifler ve gerçekleşen maliyetler bu tarayıcıda saklanır.</p></div>
@@ -185,7 +201,7 @@
    </div>
    <div class="input-column">
     <section class="card panel"><div class="panel-head"><h2><i data-ico="database"></i>Yerel kayıtlar</h2></div>
-     <p>Yedek, tekliflerinizi ve ayarlarınızı içerir. STL ve 3MF dosyalarını ayrıca arşivden indirin. Veriler cihazlar arasında eşitlenmez.</p>
+     <p>Yedek, tekliflerinizi ve ayarlarınızı içerir. STL ve 3MF dosyalarını ayrıca arşivden indirin. Yalnızca GitHub’da yayınlanan modeller diğer cihazlarda görünür.</p>
      <div class="buttons"><button class="btn border" id="backup"><i data-ico="download"></i>Yedekle</button><button class="btn border" id="restore"><i data-ico="upload"></i>İçe aktar</button></div>
      <input type="file" id="backupFile" hidden accept=".json,application/json">
     </section>
@@ -198,7 +214,7 @@
   </div>
  </section>
 </main>
-<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.3.0</span><span><i data-ico="lock-keyhole"></i> Dosyalar cihazınızda işlenir.</span></footer>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.4.0</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
 <input hidden id="importRates" type="file" accept=".json,application/json">
 <dialog id="modal" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>
@@ -216,6 +232,7 @@
 <script src="prices.js"></script>
 <script src="media.js"></script>
 <script src="pdf.js"></script>
+<script src="github.js"></script>
 <script src="archive.js"></script>
 <script src="app.js"></script>
 </body></html>

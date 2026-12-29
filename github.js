@@ -1,0 +1,191 @@
+'use strict';
+// Genel okuma kimliksizdir. Yazma anahtarı yalnızca açık yönetici oturumunda kalır.
+const TaiGitHub=(()=>{
+  const repo='sdemiroglu/Sin3DTasarim',branch='taisoft-arsiv',index='taisoft-arsiv.json';
+  const api='https://api.github.com/repos/'+repo;
+  const raw='https://raw.githubusercontent.com/'+repo+'/';
+  const chunkSize=8*1024*1024;
+  const check=(ok,m='GitHub arşiv kaydı geçersiz.')=>{if(!ok)throw Error(m)};
+  const oid=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
+  const modelId=s=>typeof s==='string'&&/^[a-f0-9]{32}$/.test(s);
+  const randomKey=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
+  function hex(bytes){return Array.from(bytes,n=>n.toString(16).padStart(2,'0')).join('')}
+  const digest=async data=>hex(new Uint8Array(await crypto.subtle.digest('SHA-256',data)));
+  function encode(bytes){
+    const s=[];
+    for(let i=0;i<bytes.length;i+=24576)s.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))));
+    return s.join('');
+  }
+  function parse(doc){
+    check(doc?.version===1&&Array.isArray(doc.models));
+    const keys=new Set();
+    return doc.models.map(row=>{
+      check(row&&modelId(row.key)&&!keys.has(row.key));keys.add(row.key);
+      check(typeof row.name==='string'&&row.name.length<=512&&/\.(stl|3mf)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name));
+      check(Number.isSafeInteger(row.size)&&row.size>0&&Number.isSafeInteger(row.created)&&row.created>0&&row.created<8.64e15);
+      check(Array.isArray(row.hashes)&&row.hashes.length===Math.ceil(row.size/chunkSize)&&row.hashes.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)));
+      check(typeof row.poster==='boolean');
+      return {key:row.key,name:row.name,size:row.size,created:row.created,hashes:row.hashes,poster:row.poster};
+    });
+  }
+  function path(row,i){
+    const base='models/'+row.key+'/model.'+row.name.split('.').pop().toLowerCase();
+    return row.hashes.length===1?base:base+'.part-'+String(i+1).padStart(6,'0');
+  }
+  const posterPath=key=>'models/'+key+'/preview.png';
+  function statusError(res){
+    const rate=res.status===429||res.headers?.get('x-ratelimit-remaining')==='0';
+    const message=rate?'GitHub istek sınırına ulaşıldı. Daha sonra tekrar deneyin.':
+      res.status===401?'GitHub anahtarı geçersiz veya süresi dolmuş.':
+      res.status===403?'GitHub işlemi reddetti. Depo ve Contents izinlerini kontrol edin.':
+      res.status===404?'GitHub deposu veya arşiv kaydı bulunamadı.':
+      res.status===409||res.status===422?'GitHub değişikliği kabul etmedi. Dal kurallarını ve depoyu kontrol edin.':
+      'GitHub yanıt vermedi (HTTP '+res.status+').';
+    return Object.assign(Error(message),{status:res.status});
+  }
+  async function request(url,options={},as='json'){
+    const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),120000);
+    const abort=()=>ctl.abort();
+    if(options.signal?.aborted)ctl.abort();
+    options.signal?.addEventListener('abort',abort,{once:true});
+    try{
+      const r=await fetch(url,{...options,signal:ctl.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+      if(!r.ok)throw statusError(r);
+      if(as==='bytes')return await r.arrayBuffer();
+      return await r.json();
+    }catch(e){
+      if(e.status)throw e;
+      if(options.signal?.aborted)throw Error('İşlem durduruldu.');
+      throw Error('GitHub bağlantısı tamamlanamadı. İnterneti kontrol edip yeniden deneyin.');
+    }finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort)}
+  }
+  function snapshot(models,revision){
+    check(oid(revision)||revision===branch);
+    return models.map(m=>({...m,revision}));
+  }
+  // Okuyucular için yalnızca liste ve resimler alınır. Model seçilince indirilir.
+  async function browse(signal){
+    let revision=branch;
+    try{
+      const ref=await request(api+'/git/ref/heads/'+branch,{signal});
+      check(oid(ref?.object?.sha));revision=ref.object.sha;
+    }catch(e){
+      if(signal?.aborted)throw e;
+      // Anonim API kotası tükendiğinde genel statik dizin hâlâ kullanılabilir.
+    }
+    try{
+      const doc=await request(raw+revision+'/'+index+(revision===branch?'?v='+Math.floor(Date.now()/60000):''),{signal});
+      return snapshot(parse(doc),revision);
+    }catch(e){
+      if(e.status===404&&revision===branch){
+        const info=await request(api,{signal});
+        check(info?.private===false&&info.full_name?.toLowerCase()===repo.toLowerCase(),'Herkese açık depo doğrulanamadı.');
+        return [];
+      }
+      throw e;
+    }
+  }
+  function publicUrl(row,relative){
+    check(modelId(row.key)&&(oid(row.revision)||row.revision===branch));
+    return raw+row.revision+'/'+relative;
+  }
+  const picture=row=>publicUrl(row,posterPath(row.key));
+  async function download(row,signal,progress=()=>{}){
+    check(globalThis.crypto?.subtle,'Model doğrulaması için uygulamayı HTTPS üzerinden açın.');
+    const m=parse({version:1,models:[row]})[0],buffers=[];
+    for(let i=0;i<m.hashes.length;i++){
+      progress(i+1,m.hashes.length);
+      const bytes=await request(publicUrl(row,path(m,i)),{signal},'bytes');
+      check(bytes.byteLength===Math.min(chunkSize,m.size-i*chunkSize)&&await digest(bytes)===m.hashes[i],
+        'Dosyanın bütünlüğü doğrulanamadı. Arşivi yenileyip tekrar deneyin.');
+      buffers.push(new Blob([bytes]));
+    }
+    return new File(buffers,m.name,{type:'application/octet-stream',lastModified:m.created});
+  }
+  // Git nesneleri hazırlanır, tüm dosya tek dal güncellemesiyle görünür olur.
+  async function authorize(secret,signal){
+    check(globalThis.crypto?.subtle,'Yayınlamak için uygulamayı HTTPS üzerinden açın.');
+    check(typeof secret==='string'&&/^github_pat_[a-zA-Z0-9_]+$/.test(secret),'Yalnızca bu depo için oluşturulmuş fine-grained GitHub anahtarını girin.');
+    let lastWrite=0;
+    const abort=()=>{if(signal.aborted)throw Error('Yayın oturumu kapatıldı.')};
+    async function call(route,method='GET',body){
+      abort();
+      if(method!=='GET'){
+        const pause=1000-(Date.now()-lastWrite);
+        if(pause>0)await new Promise(resolve=>setTimeout(resolve,pause));
+        abort();lastWrite=Date.now();
+      }
+      const headers={Accept:'application/vnd.github+json',Authorization:'Bearer '+secret};
+      if(body)headers['Content-Type']='application/json';
+      return request(api+route,{signal,headers,method,body:body?JSON.stringify(body):undefined});
+    }
+    const info=await call('');
+    check(info?.full_name?.toLowerCase()===repo.toLowerCase()&&info.private===false,
+      'Yayın için sdemiroglu/Sin3DTasarim deposu herkese açık olmalıdır.');
+    check(!info.archived&&info.permissions?.push!==false,'Bu hesap depoya yazamıyor. GitHub yazma yetkinizi kontrol edin.');
+    check(info.default_branch!==branch,'Arşiv dalı sitenin varsayılan dalı olamaz.');
+    async function state(){
+      let ref;
+      try{ref=await call('/git/ref/heads/'+branch)}catch(e){
+        if(e.status===404)return {head:null,tree:null,models:[]};
+        throw e;
+      }
+      const head=ref.object?.sha;check(oid(head));
+      const commit=await call('/git/commits/'+head),tree=commit.tree?.sha;check(oid(tree));
+      const root=await call('/git/trees/'+tree);
+      const entry=root.tree?.find(t=>t.path===index);
+      check(!root.truncated&&entry?.type==='blob'&&oid(entry.sha),'Mevcut arşiv dalının dizini tanınmadı. Üzerine yazılmadı.');
+      const doc=await call('/git/blobs/'+entry.sha);
+      check(doc.encoding==='base64'&&typeof doc.content==='string');
+      const json=new TextDecoder().decode(Uint8Array.from(atob(doc.content),c=>c.charCodeAt(0)));
+      return {head,tree,models:parse(JSON.parse(json))};
+    }
+    async function blob(content){
+      const obj=await call('/git/blobs','POST',{encoding:'base64',content});check(oid(obj.sha));return obj.sha;
+    }
+    async function upload(record,file,poster,progress=()=>{}){
+      const row={key:record.key,name:record.name,size:file.size,created:record.created,poster:!!poster,hashes:[]};
+      check(modelId(row.key)&&row.size>0&&row.size===record.size&&/\.(stl|3mf)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name)&&row.name.length<=512);
+      const files=[],count=Math.ceil(file.size/chunkSize);
+      for(let i=0;i<count;i++){
+        abort();progress(i+1,count,'dosya');
+        const data=await file.slice(i*chunkSize,(i+1)*chunkSize).arrayBuffer();
+        row.hashes.push(await digest(data));
+        files.push(await blob(encode(new Uint8Array(data))));
+      }
+      parse({version:1,models:[row]});
+      const entries=files.map((sha,i)=>({path:path(row,i),type:'blob',mode:'100644',sha}));
+      if(poster){
+        check(/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(poster),'Önizleme PNG biçiminde değil.');
+        entries.push({path:posterPath(row.key),type:'blob',mode:'100644',sha:await blob(poster.split(',')[1])});
+      }
+      progress(count,count,'dizin');
+      for(let attempt=0;attempt<3;attempt++){
+        const {head,tree,models}=await state();
+        const present=models.find(m=>m.key===row.key);
+        if(present){
+          check(present.size===row.size&&present.name===row.name&&present.hashes.join()===row.hashes.join(),'Aynı kayıt numarası başka bir modele ait. Değişiklik yapılmadı.');
+          return snapshot(models,head);
+        }
+        const next=[row,...models];
+        const changed=await call('/git/trees','POST',{...(tree?{base_tree:tree}:{}),tree:[...entries,
+          {path:index,mode:'100644',type:'blob',content:JSON.stringify({version:1,models:next})}]});
+        check(oid(changed.sha));
+        const commit=await call('/git/commits','POST',{message:'Tai_Soft 3D · Arşive model ekle',tree:changed.sha,parents:head?[head]:[]});
+        check(oid(commit.sha));
+        try{
+          const ref=head?await call('/git/refs/heads/'+branch,'PATCH',{sha:commit.sha,force:false}):
+            await call('/git/refs','POST',{ref:'refs/heads/'+branch,sha:commit.sha});
+          check(ref.object?.sha===commit.sha,'GitHub yayın sonucu doğrulanamadı. Listeyi yenileyin.');
+          return snapshot(next,commit.sha);
+        }catch(e){
+          if(![409,422].includes(e.status)||attempt===2)throw e;
+          if((await state()).head===head)throw e;
+        }
+      }
+    }
+    return {upload,latest:async()=>{const s=await state();return snapshot(s.models,s.head||branch)}};
+  }
+  return {repo,branch,randomKey,browse,picture,download,authorize};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=TaiGitHub;

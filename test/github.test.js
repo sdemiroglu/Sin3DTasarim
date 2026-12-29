@@ -1,0 +1,123 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),{webcrypto}=require('node:crypto');
+const script=fs.readFileSync(__dirname+'/../github.js','utf8');
+const target='sdemiroglu/Sin3DTasarim',branch='taisoft-arsiv';
+const api='https://api.github.com/repos/'+target,raw='https://raw.githubusercontent.com/'+target+'/';
+const example='github'+'_pat_'+'test';
+const fake=()=>{
+  const objects=new Map(),calls=[],errors=[];
+  let next=0,head=null;
+  const add=obj=>{const sha=(++next).toString(16).padStart(40,'0');objects.set(sha,obj);return sha};
+  const response=(value,status=200)=>new Response(Buffer.isBuffer(value)?value:JSON.stringify(value),{status});
+  const none=()=>response({},404);
+  async function fetch(url,opts){
+    try{
+      const path=url.split('?')[0],auth=opts.headers?.Authorization;
+      calls.push({url,method:opts.method||'GET',auth:!!auth});
+      assert.equal(opts.credentials,'omit');assert.equal(opts.redirect,'error');
+      assert.ok(!url.includes(example));
+      if(path.startsWith(raw)){
+        assert.ok(!auth);
+        const [revision,...route]=path.slice(raw.length).split('/');
+        const commit=objects.get(revision===branch?head:revision);
+        if(!commit)return none();
+        const tree=objects.get(commit.tree),body=objects.get(tree[route.join('/')]);
+        return body?response(body):none();
+      }
+      assert.ok(path.startsWith(api));
+      const route=path.slice(api.length),body=opts.body?JSON.parse(opts.body):null;
+      if(auth)assert.equal(auth,'Bearer '+example);
+      if(body)assert.ok(auth);
+      if(!route)return response({private:false,full_name:target,default_branch:'main',permissions:{push:true}});
+      if(route==='/git/ref/heads/'+branch)return head?response({object:{sha:head}}):none();
+      if(route==='/git/blobs')return response({sha:add(Buffer.from(body.content,'base64'))},201);
+      if(route.startsWith('/git/blobs/'))return response({encoding:'base64',content:objects.get(route.split('/').pop()).toString('base64')});
+      if(route==='/git/trees'){
+        const tree={...objects.get(body.base_tree)};
+        for(const row of body.tree)tree[row.path]=row.sha||add(Buffer.from(row.content));
+        return response({sha:add(tree)},201);
+      }
+      if(route.startsWith('/git/trees/')){
+        const tree=objects.get(route.split('/').pop());
+        return response({tree:Object.entries(tree).map(([path,sha])=>({path,sha,type:'blob'})),truncated:false});
+      }
+      if(route==='/git/commits')return response({sha:add(body)},201);
+      if(route.startsWith('/git/commits/'))return response({tree:{sha:objects.get(route.split('/').pop()).tree}});
+      if(route==='/git/refs'){
+        assert.equal(body.ref,'refs/heads/'+branch);
+        if(head)return response({},422);
+      }else{
+        assert.equal(route,'/git/refs/heads/'+branch);
+        assert.equal(opts.method,'PATCH');assert.equal(body.force,false);
+        if(objects.get(body.sha).parents[0]!==head)return response({},409);
+      }
+      head=body.sha;return response({object:{sha:head}});
+    }catch(e){errors.push(e);throw e}
+  }
+  return {calls,fetch,errors};
+};
+function client(fetch){
+  let time=100000;
+  const ctx={fetch,crypto:webcrypto,AbortController,Blob,File,TextDecoder,Uint8Array,atob,btoa,clearTimeout,setTimeout,Date:{now:()=>time+=2000}};
+  vm.createContext(ctx);vm.runInContext(script+'\nthis.gh=TaiGitHub',ctx);
+  return ctx.gh;
+}
+const owner=gh=>gh.authorize(example,new AbortController().signal);
+const model=(gh,name,size)=>({key:gh.randomKey(),name,size,created:Date.now()});
+const bytes=name=>fs.readFileSync(__dirname+'/../assets/model/'+name);
+test('İki cihaz · yetkili yükleme, kimliksiz önizleme ve özgün dosyanın alınması',async()=>{
+  const s=fake(),a=client(s.fetch),writer=await owner(a);
+  assert.equal((await writer.latest()).length,0);
+  const data=bytes('disli.stl'),row=model(a,'Dişli ü.stl',data.length);
+  await writer.upload(row,new Blob([data]),'data:image/png;base64,AQID');
+  const split=s.calls.length,b=client(s.fetch),all=await b.browse();
+  assert.equal(all.length,1);assert.equal(all[0].name,row.name);
+  assert.match(b.picture(all[0]),/preview\.png$/);
+  const downloaded=await b.download(all[0]);
+  assert.ok(data.equals(Buffer.from(await downloaded.arrayBuffer())));
+  assert.equal(downloaded.name,row.name);
+  assert.ok(s.calls.slice(split).every(r=>!r.auth&&r.method==='GET'));
+  assert.equal(s.errors.length,0);
+  await writer.upload(row,new Blob([data]),null);
+  assert.equal((await b.browse()).length,1);
+});
+test('Çok parçalı model tekrar birleştirilir, bozuk parça algılanır',async()=>{
+  const s=fake(),a=client(s.fetch),writer=await owner(a);
+  const data=Buffer.alloc(8*1024*1024+53,61);data[0]=49;data[data.length-1]=6;
+  const row=model(a,'Büyük.3mf',data.length);
+  await writer.upload(row,new Blob([data]));
+  const [m]=await a.browse();assert.equal(m.hashes.length,2);
+  const result=await a.download(m);
+  assert.ok(Buffer.from(await result.arrayBuffer()).equals(data));
+  m.hashes[0]='0'.repeat(64);await assert.rejects(a.download(m),/bütünlüğü/);
+  assert.equal(s.errors.length,0);
+});
+test('İki yayıncı aynı adla eşzamanlı model eklediğinde her ikisi de korunur',async()=>{
+  const s=fake(),a=client(s.fetch),b=client(s.fetch),x=await owner(a),y=await owner(b);
+  const d=bytes('disli-seti.3mf'),f=new Blob([d]),make=()=>model(a,'Set.3mf',d.length);
+  await Promise.all([x.upload(make(),f),y.upload(make(),f)]);
+  assert.equal((await a.browse()).length,2);
+  await Promise.all([x.upload(make(),f),y.upload(make(),f)]);
+  const publicList=await b.browse();
+  assert.equal(new Set(publicList.map(m=>m.key)).size,4);
+  assert.equal(s.errors.length,0);
+});
+test('İzin verilmemiş depo, geçersiz dizin ve yanlış kimlik bilgileri reddedilir',async()=>{
+  const gh=client(async()=>new Response(JSON.stringify({private:true,full_name:target})));
+  await assert.rejects(owner(gh),/herkese açık/);
+  await assert.rejects(gh.authorize('none',new AbortController().signal),/fine-grained/);
+  const blocked=client(async()=>new Response('{}',{status:401}));
+  await assert.rejects(owner(blocked),/geçersiz/);
+  const wrong=client(async()=>new Response(JSON.stringify({version:1,models:[{key:'../x'}]})));
+  await assert.rejects(wrong.browse(),/geçersiz/);
+});
+test('Yarım yükleme dizine eklenmez, çıkış yapıldıktan sonra yazılamaz',async()=>{
+  const s=fake(),gh=client((url,opts)=>url===api+'/git/trees'?Promise.resolve(new Response('{}',{status:403})):s.fetch(url,opts));
+  const ctl=new AbortController(),writer=await gh.authorize(example,ctl.signal),data=bytes('disli.stl'),f=new Blob([data]);
+  const row=model(gh,'Model.stl',data.length);
+  await assert.rejects(writer.upload(row,f),/reddetti/);assert.equal((await gh.browse()).length,0);
+  ctl.abort();await assert.rejects(writer.upload(row,f),/kapatıldı/);
+  assert.equal(s.errors.length,0);
+});

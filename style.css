@@ -600,3 +600,29 @@ dialog.large:has(.photo-editor){width:min(880px,94vw)}
  .archive-row .btn svg{display:none}
  .archive-filters input,.archive-filters select{font-size:14px}
 }
+
+/* Genel arşiv ve yayıncı oturumu */
+.github-panel{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 16px;padding:18px 21px;margin-bottom:18px}
+.github-summary{display:flex;align-items:center;gap:13px;min-width:0;flex:1 1 300px}
+.github-summary>svg.ico{width:43px;height:43px;padding:10px;border-radius:12px;background:var(--soft);color:var(--blue)}
+.github-summary>div{min-width:0}
+.github-summary h2{font-size:17px;flex-wrap:wrap;gap:6px 10px}
+.github-summary .badge{font-size:11px;letter-spacing:0;color:#16664f;background:#e4f7f0;padding:3px 8px}
+.github-panel p{font-size:13px;overflow-wrap:anywhere}
+.github-panel .buttons{gap:8px}
+#githubStatus{margin-top:4px}
+#githubNote,#githubError{flex-basis:100%}
+#githubNote{border-top:1px solid var(--line);padding-top:11px}
+#publisherNotice{margin-bottom:16px}
+#publisherNotice a,.github-link{font-weight:620;text-decoration:underline}
+.github-link,.archive-body .archive-location{color:#2154bd}
+.github-selection{margin:16px 0;max-height:31vh;padding-left:23px;overflow:auto;font-size:14px;line-height:1.8}
+#githubLoginError:not(:empty){margin-top:12px}
+@media(max-width:640px){
+ .github-panel{padding:14px;gap:12px}
+ .github-panel .buttons{width:100%}
+ .github-panel .btn.small{padding-inline:10px;font-size:12px;flex:auto;min-height:42px}
+ .github-summary{gap:9px}
+ .github-summary h2{font-size:15px}
+ .github-panel p{font-size:12px}
+}
