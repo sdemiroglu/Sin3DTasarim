@@ -1,5 +1,5 @@
 'use strict';
-// Genel okuma kimliksizdir. Yazma anahtarı yalnızca açık yönetici oturumunda kalır.
+// Genel okuma kimliksizdir. Yayıncı bilgileri arşivden ve yedeklerden ayrıdır.
 const TaiGitHub=(()=>{
   const repo='sdemiroglu/Sin3DTasarim',branch='taisoft-arsiv',index='taisoft-arsiv.json';
   const api='https://api.github.com/repos/'+repo;
@@ -186,6 +186,78 @@ const TaiGitHub=(()=>{
     }
     return {upload,latest:async()=>{const s=await state();return snapshot(s.models,s.head||branch)}};
   }
-  return {repo,branch,randomKey,browse,picture,download,authorize};
+  // localStorage yalnızca sekmelerin çıkışı hemen algılaması için rastgele bir
+  // kayıt kimliği tutar. Erişim anahtarı, URL ve yedeklere hiç eklenmez.
+  const saved=(()=>{
+    const scope=()=>'taisoft.3d.publisher.1:'+repo+':'+
+      (location.protocol==='file:'?location.pathname:location.pathname.replace(/\/index\.html$/,'/'));
+    const current=()=>localStorage.getItem(scope());
+    const context=()=>new TextEncoder().encode(scope());
+    function record(mode,run){
+      return new Promise((resolve,reject)=>{
+        const req=indexedDB.open('taisoft.3d.publisher.1',1);
+        req.onupgradeneeded=()=>req.result.createObjectStore('sessions');
+        req.onerror=()=>reject(req.error);
+        req.onsuccess=()=>{
+          const db=req.result;
+          try{
+            const tx=db.transaction(['sessions'],mode);
+            tx.onabort=()=>reject(tx.error);
+            const op=run(tx.objectStore('sessions'),scope());
+            tx.oncomplete=()=>resolve(op.result);
+          }catch(e){reject(e)}
+          finally{db.close()}
+        };
+      });
+    }
+    function remove(id){
+      return record('readwrite',(store,key)=>{
+        const op=store.get(key);
+        op.onsuccess=()=>{if(op.result?.id===id)store.delete(key)};
+        return op;
+      });
+    }
+    async function forget(id){
+      // Sekme silme işlemi bitmeden yenilenirse eski kaydı geri yükleme.
+      try{if(current()===id)localStorage.removeItem(scope())}
+      finally{await remove(id)}
+    }
+    async function remember(secret,signal){
+      const id=randomKey(),iv=crypto.getRandomValues(new Uint8Array(12));
+      const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+      const bytes=new TextEncoder().encode(secret);
+      const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:context()},key,bytes);
+      bytes.fill(0);
+      if(signal.aborted)return null;
+      await record('readwrite',(store,path)=>store.put({id,key,iv,data},path));
+      if(signal.aborted){await remove(id);return null}
+      try{localStorage.setItem(scope(),id)}
+      catch(e){await remove(id);throw e}
+      return id;
+    }
+    async function restore(signal){
+      const id=current();
+      if(!id)return null;
+      const row=await record('readonly',(store,path)=>store.get(path));
+      if(!row||row.id!==id||signal.aborted)return null;
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,additionalData:context()},row.key,row.data);
+      const secret=new TextDecoder().decode(plain);
+      new Uint8Array(plain).fill(0);
+      if(signal.aborted||current()!==id)return null;
+      // Çevrimdışı açılışta kimliği kaybetme. İlk GitHub isteğinde yetkiyi
+      // tekrar denetle ve geçici hatalarda bir sonraki istekle yeniden dene.
+      let pending=null;
+      function verified(){
+        if(!pending)pending=authorize(secret,signal).catch(e=>{pending=null;throw e});
+        return pending;
+      }
+      return {id,actor:{
+        latest:async()=>(await verified()).latest(),
+        upload:async(...args)=>(await verified()).upload(...args)
+      }};
+    }
+    return {remember,restore,forget,current,scope};
+  })();
+  return {repo,branch,randomKey,browse,picture,download,authorize,saved};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=TaiGitHub;

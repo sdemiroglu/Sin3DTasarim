@@ -3,6 +3,7 @@
 const ModelArchive=(()=>{
   const github=typeof TaiGitHub==='undefined'?null:TaiGitHub;
   let publisher=null,session=null,catalog=[],lastRead=0,listRequest=null,sending=false,progress='';
+  let restoring=null,savedId=null,sessionNote='';
   const jobs=new Map();
   const tables=['models','files','posters'];
   let pendingDB=null,rows=[],generation=0,limit=12,showList=false;
@@ -340,19 +341,21 @@ const ModelArchive=(()=>{
   function syncStatus(){
     if(!github)return;
     const connected=!!publisher,candidates=publishable().length;
-    set('githubBadge',connected?'Yayıncı etkin':'Herkese açık');
+    set('githubBadge',restoring?'Oturum kontrol ediliyor…':connected?'Yayıncı etkin':'Herkese açık');
     set('githubStatus',progress||(listRequest?'Arşiv yenileniyor…':
       (lastRead?catalog.length+' genel model · '+new Date(lastRead).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' itibarıyla':'Henüz eşitlenmedi')));
-    $('githubRefresh').disabled=!!listRequest||sending;
+    $('githubRefresh').disabled=!!restoring||!!listRequest||sending;
+    $('githubConnect').disabled=!!restoring;
     $('githubPublishAll').hidden=!connected||!candidates;
     $('githubPublishAll').disabled=sending;
     $('githubConnect').innerHTML=icon('lock-keyhole')+(connected?'Yayıncı çıkışı':'Yayıncı girişi');
     $('publisherNotice').hidden=!connected;
-    set('githubNote',connected?'Yeni modeller herkese açık yayınlanır. Sekmeyi kapatmadan önce aktarımın bitmesini bekleyin.':
-      'Yayınlanan modelleri herkes görebilir ve indirebilir. Giriş yapmadan yüklediğiniz dosyalar yalnızca bu cihazda kalır.');
+    set('githubNote',sessionNote+(connected?'Yeni modeller herkese açık yayınlanır. Sekmeyi kapatmadan önce aktarımın bitmesini bekleyin.':
+      'Yayınlanan modelleri herkes görebilir ve indirebilir. Giriş yapmadan yüklediğiniz dosyalar yalnızca bu cihazda kalır.'));
     if(typeof mode!=='undefined'&&mode==='model')set('sourceDesc',connected?'Yayıncı oturumu açık. Yeni modeller GitHub’da herkese açık yayınlanır.':'Yüklediğiniz modeller bu tarayıcıda kalır.');
   }
   async function syncList(force=false){
+    if(restoring)await restoring;
     if(!github||sending||listRequest||(!force&&Date.now()-lastRead<60000))return;
     const op=listRequest=new AbortController();
     syncStatus();
@@ -361,19 +364,45 @@ const ModelArchive=(()=>{
       if(op.signal.aborted)return;
       catalog=next;lastRead=Date.now();syncError();
       await refresh();
-    }catch(e){if(!op.signal.aborted)syncError(e.message+' Yerel modeller korunuyor.')}
+    }catch(e){
+      if(op.signal.aborted)return;
+      if(publisher&&e.status===401)await disconnect('expired');
+      else syncError(e.message+' Yerel modeller korunuyor.');
+    }
     finally{if(listRequest===op){listRequest=null;syncStatus()}}
   }
   function enter(){
     refresh();
     if(github)syncList();
   }
-  function disconnect(){
+  async function restorePublisher(){
+    const ctl=new AbortController();
+    try{
+      const saved=await github.saved.restore(ctl.signal);
+      if(!saved||github.saved.current()!==saved.id)return;
+      savedId=saved.id;session=ctl;publisher=saved.actor;
+      render();
+    }catch{
+      sessionNote='Bu tarayıcıda kayıtlı oturum okunamadı. ';
+    }
+  }
+  function checkSession(){
+    if(!savedId)return;
+    try{if(github.saved.current()!==savedId)disconnect('other')}catch{}
+  }
+  async function disconnect(reason='manual'){
+    const id=savedId;savedId=null;sessionNote='';
     session?.abort();session=null;
     listRequest?.abort();listRequest=null;
     publisher=null;jobs.clear();progress='';
-    syncStatus();refresh();
-    notify('Yayıncı oturumu kapatıldı. Gönderilmemiş modeller bu cihazda kalır.');
+    const message=reason==='expired'?'GitHub erişim anahtarı geçersiz veya süresi dolmuş. Yeni anahtarla yayıncı girişi yapın.':
+      reason==='other'?'Yayıncı oturumu başka bir sekmede kapatıldı.':'Yayıncı oturumu kapatıldı. Gönderilmemiş modeller bu cihazda kalır.';
+    syncError(reason==='expired'?message:'');syncStatus();refresh();
+    notify(message);
+    if(id&&reason!=='other'){
+      try{await github.saved.forget(id)}
+      catch{syncError('Oturum kaydının silindiği doğrulanamadı. Erişim anahtarını GitHub’dan iptal edin.')}
+    }
   }
   function signIn(){
     if(location.protocol!=='file:'&&location.protocol!=='https:'&&location.hostname!=='localhost'&&location.hostname!=='127.0.0.1'){
@@ -386,7 +415,7 @@ const ModelArchive=(()=>{
       '<p class="hint">Yalnızca bu depoya erişen, Contents için Read and write izni olan kısa süreli bir fine-grained token kullanın. '+
       '<a class="github-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub’da anahtar oluştur</a></p>'+
       '<label class="field inputs">GitHub erişim anahtarı<input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>'+
-      '<p class="hint">Anahtar yalnızca bu sekmenin belleğinde kullanılır. Sayfa yenilendiğinde veya çıkış yaptığınızda yeniden giriş gerekir.</p>'+
+      '<p class="hint">Oturumunuz bu tarayıcıda açık kalır. Erişim anahtarı cihazda şifreli saklanır. Yalnızca güvendiğiniz bir cihazda giriş yapın. Kaydı silmek için <b>Yayıncı çıkışı</b> düğmesini kullanın.</p>'+
       '<p class="error" role="alert" id="githubLoginError"></p>'+
       '<div class="buttons"><button id="githubCancel" class="btn border">Vazgeç</button><button class="btn primary" id="githubLogin">Yayınlamayı aç</button></div>',false,()=>{
         $('githubToken').value='';if(session!==ctl)ctl.abort();
@@ -397,9 +426,14 @@ const ModelArchive=(()=>{
       if(!input.value.trim()){set('githubLoginError','Erişim anahtarını girin.');return}
       button.disabled=true;button.textContent='Doğrulanıyor…';set('githubLoginError','');
       try{
-        const auth=github.authorize(input.value.trim(),ctl.signal);input.value='';
-        const actor=await auth,latest=await actor.latest();
+        const secret=input.value.trim();input.value='';
+        const actor=await github.authorize(secret,ctl.signal),latest=await actor.latest();
         if(ctl.signal.aborted)return;
+        let id=null;
+        try{id=await github.saved.remember(secret,ctl.signal)}catch{}
+        if(ctl.signal.aborted){if(id)await github.saved.forget(id);return}
+        savedId=id;
+        sessionNote=id?'':'Tarayıcı oturumu saklayamadı. Yenileme sonrası tekrar giriş gerekir. ';
         listRequest?.abort();listRequest=null;
         session=ctl;publisher=actor;catalog=latest;lastRead=Date.now();
         closeDialog();syncError();syncStatus();await refresh();
@@ -453,6 +487,7 @@ const ModelArchive=(()=>{
       if(sent&&current===publisher&&!$('modal').open)notify(sent+' model GitHub’da yayınlandı.');
     }catch(e){
       if(current===publisher){
+        if(e.status===401){await disconnect('expired');return}
         const left=jobs.size;jobs.clear();
         syncError(e.message+' '+left+' dosyanın yayını doğrulanamadı. Yenile düğmesiyle kontrol edip gerekirse yeniden yayınlayın.');
         if(!$('modal').open)notify('GitHub yayını tamamlanamadı. Yerel dosyalar korunuyor.');
@@ -508,6 +543,11 @@ const ModelArchive=(()=>{
     };
     window.addEventListener('focus',()=>{if(!$('arsiv').hidden&&!importing&&!$('modal').open)enter()});
     if(github){
+      restoring=restorePublisher().finally(()=>{restoring=null;syncStatus()});
+      syncStatus();
+      window.addEventListener('storage',e=>{if(e.key===null||e.key===github.saved.scope())checkSession()});
+      window.addEventListener('pageshow',checkSession);
+      window.addEventListener('focus',checkSession);
       on('githubConnect',()=>publisher?disconnect():signIn());
       on('githubRefresh',()=>syncList(true));
       on('githubPublishAll',()=>publishSelection(publishable()));

@@ -12,6 +12,7 @@ function fixtureDB(){
   const tables={},queue=fn=>queueMicrotask(fn);
   let next=1;
   const db={
+    close(){},
     createObjectStore(name){tables[name]=new Map()},
     transaction(names,mode){
       let active=0,aborted=false;
@@ -46,14 +47,14 @@ function fixtureDB(){
   };
   return {tables,open(){
     const r={result:db};
-    queue(()=>{if(!tables.models)r.onupgradeneeded();r.onsuccess()});
+    queue(()=>{if(!Object.keys(tables).length)r.onupgradeneeded();r.onsuccess()});
     return r;
   }};
 }
-function fixture(indexedDB=fixtureDB()){
+function fixture(indexedDB=fixtureDB(),options={}){
   const els=new Map();
   function $(id){
-    if(!els.has(id))els.set(id,{hidden:true,value:'',dataset:{},setAttribute(){},replaceChildren(){},hasAttribute(){return true}});
+    if(!els.has(id))els.set(id,{hidden:true,value:'',dataset:{},setAttribute(){},replaceChildren(){},hasAttribute(){return true},focus(){}});
     return els.get(id);
   }
   const env={indexedDB,location:{protocol:'file:'},Blob,URL,ArrayBuffer,TextDecoder,Uint8Array,AbortController,atob,setTimeout,clearTimeout,
@@ -61,6 +62,7 @@ function fixture(indexedDB=fixtureDB()){
     cleanText:(s,n)=>s.slice(0,n),freshValues:()=>({...defaults}),currentRate:()=>459,rateMode:()=>'auto',
     window:{addEventListener(){}},$,all:()=>[],set:(id,v)=>{$(id).textContent=v},on:(id,fn)=>{$(id).onclick=fn},
     tr:String,esc:String,icon:String,duration:String,money:x=>x+' kuruş',dateText:String,notify(){},ask:(t,m,b,fn)=>fn()};
+  Object.assign(env,options);
   vm.createContext(env);
   vm.runInContext(source('models.js')+'\n'+source('archive.js')+'\nthis.api=ModelArchive',env);
   const api=env.api;api.init();
@@ -141,4 +143,103 @@ test('Hesaplayıcıdaki özel giderler ve KDV, adet değiştiğinde de satırda 
   const q=api.quote(qty);
   assert.equal(q.cfg.tax,8);assert.equal(q.cfg.setup,99.99);
   assert.equal(q.calc.rows[6],9999);assert.equal(q.calc.tax,Math.round(q.calc.net*.08));
+});
+
+// Her açılış ayrı bir JavaScript bağlamı kullanır. Yalnızca cihaz verileri paylaşılır.
+function publisherDevice(){
+  const db=fixtureDB(),archive=fixtureDB(),values=new Map(),calls=[];
+  const device={status:200,blocked:false,db,archive,values,calls};
+  const secret='github'+'_pat_'+'fixture';
+  device.open=async(pathname='/Sin3DTasarim/')=>{
+    const events={};
+    const localStorage={
+      getItem:k=>values.get(k)??null,
+      setItem(k,v){if(device.blocked)throw Error('blocked');values.set(k,v)},
+      removeItem:k=>values.delete(k)
+    };
+    const env={localStorage,location:{protocol:'https:',pathname,href:'https://example.test'+pathname},indexedDB:db,
+      crypto:require('node:crypto').webcrypto,AbortController,TextEncoder,TextDecoder,setTimeout,clearTimeout,
+      async fetch(url,o){
+        const auth=o.headers?.Authorization;
+        calls.push({url,auth:!!auth});
+        if(device.status===0)throw Error('offline');
+        if(device.status!==200)return new Response('{}',{status:device.status});
+        if(auth&&auth!=='Bearer '+secret)return new Response('{}',{status:401});
+        if(url.endsWith('/Sin3DTasarim'))return Response.json({full_name:'sdemiroglu/Sin3DTasarim',private:false,default_branch:'main'});
+        return new Response('{}',{status:404});
+      }};
+    vm.createContext(env);vm.runInContext(source('github.js')+'\nthis.gh=TaiGitHub',env);
+    let cleanup=null;
+    const page=fixture(archive,{TaiGitHub:env.gh,location:env.location,
+      window:{addEventListener(k,fn){events[k]=fn}},
+      showDialog(t,b,l,fn){cleanup=fn},closeDialog(){cleanup?.();cleanup=null}});
+    const {$}=page;
+    page.login=async(value=secret)=>{
+      $('githubConnect').onclick();$('githubToken').value=value;await $('githubLogin').onclick();
+      assert.equal($('githubToken').value,'');
+    };
+    page.events=events;
+    page.refresh=()=>$('githubRefresh').onclick();
+    await page.refresh();
+    return page;
+  };
+  return device;
+}
+test('Yayıncı oturumu Yenile ve sayfa açılışında korunur, çıkış tüm sekmelerde kalıcıdır',async()=>{
+  const device=publisherDevice(),a=await device.open();
+  assert.equal(a.api.publishing(),false);
+  const {row}=await ingest(a.api,file('disli.stl'));
+  await a.api.saveItem(row,null,2);
+  await a.login();
+  assert.equal(a.api.publishing(),true);
+  assert.equal(device.values.size,1);
+  const [[scope,id]]=device.values;
+  const saved=device.db.tables.sessions.get(scope);
+  assert.ok(/^[a-f0-9]{32}$/.test(id));
+  assert.equal(saved.id,id);assert.equal(saved.key.extractable,false);
+  assert.equal(saved.key.algorithm.name,'AES-GCM');assert.equal(saved.iv.byteLength,12);
+  assert.ok(saved.data.byteLength>16);
+  assert.ok(!JSON.stringify(saved).includes('github_pat_'));
+  await a.refresh();assert.equal(a.api.publishing(),true);
+  const b=await device.open('/Sin3DTasarim/index.html');
+  assert.equal(b.api.publishing(),true);
+  assert.match(b.$('githubConnect').innerHTML,/Yayıncı çıkışı/);
+  assert.equal(b.$('publisherNotice').hidden,false);
+  const c=await device.open('/baska-site/');
+  assert.equal(c.api.publishing(),false);
+  await b.$('githubConnect').onclick();
+  a.events.storage({key:scope});
+  assert.equal(a.api.publishing(),false);assert.equal(b.api.publishing(),false);
+  assert.equal(device.values.size,0);assert.equal(device.db.tables.sessions.size,0);
+  assert.equal(device.archive.tables.models.get(row.id).item.qty,2);
+  assert.equal((await device.open()).api.publishing(),false);
+});
+test('İnternet kesintisi, istek sınırı ve sunucu hatası oturumu kapatmaz',async()=>{
+  const d=publisherDevice(),a=await d.open();await a.login();
+  for(const status of [0,403,429,500]){
+    d.status=status;
+    const b=await d.open();
+    assert.equal(b.api.publishing(),true);
+    assert.equal(b.$('githubError').hidden,false);
+    d.status=200;await b.refresh();
+    assert.equal(b.api.publishing(),true);assert.equal(b.$('githubError').hidden,true);
+    assert.ok(d.calls.at(-1).auth);
+  }
+});
+test('Hatalı giriş kaydedilmez, geçersiz kılınan oturum yeniden açılmaz',async()=>{
+  const d=publisherDevice(),a=await d.open();
+  await a.login('github'+'_pat_'+'invalid');
+  assert.equal(d.values.size,0);assert.equal(a.api.publishing(),false);
+  await a.login();d.status=401;
+  const b=await d.open();
+  assert.equal(b.api.publishing(),false);assert.match(b.$('githubError').textContent,/geçersiz/);
+  assert.equal(d.db.tables.sessions.size,0);
+  d.status=200;assert.equal((await d.open()).api.publishing(),false);
+});
+test('Depolama engellendiğinde geçici giriş uyarısı görünür, anahtar saklanmaz',async()=>{
+  const d=publisherDevice();d.blocked=true;
+  const a=await d.open();await a.login();
+  assert.equal(a.api.publishing(),true);assert.match(a.$('githubNote').textContent,/saklayamadı/);
+  assert.equal(d.values.size,0);assert.equal(d.db.tables.sessions.size,0);
+  assert.equal((await d.open()).api.publishing(),false);
 });
