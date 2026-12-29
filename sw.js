@@ -1,7 +1,7 @@
 'use strict';
 // Önbellek anahtarı bu projenin yayın dizinine göre ayrılır.
 const prefix='taisoft-3d-'+self.registration.scope+'-';
-const version=prefix+'06732cc68f8c';
+const version=prefix+'8b44acb258d9';
 const files=[
   "./",
   "./app.js",
@@ -17,9 +17,9 @@ const files=[
   "./assets/ocr/tur.traineddata.gz",
   "./assets/ocr/worker.min.js",
   "./assets/pdf/Bold.ttf",
-  "./assets/pdf/Regular.ttf",
   "./assets/pdf/fontkit.umd.min.js",
   "./assets/pdf/pdf-lib.min.js",
+  "./assets/pdf/Regular.ttf",
   "./assets/spiral.webp",
   "./assets/taisoft.webp",
   "./core.js",
