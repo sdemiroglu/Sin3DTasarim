@@ -62,17 +62,17 @@ const materialList={
   'Naylon':[currentRate('Naylon')||0,1.14,14,'#dfb656'],'Özel':[0,1.2,16,'#374255']
 };
 const sample={product:'Spiral vazo',material:'PLA',qty:1,grams:320,hours:18,minutes:0,
-  price:currentRate('PLA')||0,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,pack:40,setup:0,margin:30,tax:20,sale:'',speed:18,density:1.24};
+  price:currentRate('PLA')||0,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,setup:0,margin:30,sale:'',speed:18,density:1.24};
 const specs={
   price:['Filament fiyatı','₺/kg'],grams:['Filament miktarı','g','/ adet'],qty:['Baskı adedi',''],hours:['Saat','sa'],minutes:['Dakika','dk'],
   watts:['Ortalama güç','W'],kwh:['Elektrik fiyatı','₺/kWh'],machine:['Makine gideri','₺/sa'],failure:['Başarısız baskı oranı','%'],
-  work:['İşçilik süresi','dk','/ adet'],wage:['İşçilik ücreti','₺/sa'],pack:['Paketleme','₺','/ adet'],setup:['Tek seferlik hazırlık','₺'],
-  margin:['Hedef kâr marjı','%'],tax:['KDV oranı','%'],sale:['Düşünülen satış fiyatı','₺','/ adet, KDV dahil'],
+  work:['İşçilik süresi','dk','/ adet'],wage:['İşçilik ücreti','₺/sa'],setup:['Tek seferlik hazırlık','₺'],
+  margin:['Hedef kâr marjı','%'],sale:['Düşünülen satış fiyatı','₺','/ adet'],
   density:['Yoğunluk','g/cm³'],speed:['Baskı hızı','g/sa']
 };
-const expenseKeys=['watts','kwh','machine','failure','work','wage','pack','setup'];
-const templateKeys=['price','density','speed',...expenseKeys,'margin','tax'];
-const rowsInfo=[['Filament','#3267ef'],['Elektrik','#ffb43f'],['Makine','#19b5a1'],['Fire payı','#9b71ef'],['İşçilik','#ff7960'],['Paketleme','#54baf0'],['Hazırlık','#62738e']];
+const expenseKeys=['watts','kwh','machine','failure','work','wage','setup'];
+const templateKeys=['price','density','speed',...expenseKeys,'margin'];
+const rowsInfo=[['Filament','#3267ef'],['Elektrik','#ffb43f'],['Makine','#19b5a1'],['Fire payı','#9b71ef'],['İşçilik','#ff7960'],['Hazırlık','#62738e']];
 function field(id,label,unit='',value='',extra='',placeholder='',attrs=''){
   return '<label class="field"><span>'+label+(extra?' <small>'+extra+'</small>':'')+'</span><span class="control"><input id="'+id+'" aria-label="'+label+'" type="text" inputmode="decimal" maxlength="13" autocomplete="off" value="'+esc(tr(value))+'" placeholder="'+esc(placeholder)+'" '+attrs+'><span>'+unit+'</span></span></label>';
 }
@@ -106,10 +106,23 @@ function sanitizeSettings(c){
   }
   return normalized;
 }
+// Daha önce verilen tekliflerin tarihî tutarlarını sakla. Yeni hesaplar bu değerleri kullanmaz.
+function originalTotals(r){
+  const d=r.data,old=r.originalTotals;
+  if(old&&[old.net,old.gross,old.cost].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=99999999999999)&&old.gross>=old.net&&old.net>=old.cost)
+    return {cost:old.cost,net:old.net,gross:old.gross,profit:old.net-old.cost};
+  if(!Number.isFinite(d.pack)||!Number.isFinite(d.tax)||d.pack<0||d.pack>1e6||d.tax<0||d.tax>100)return null;
+  const t=d.hours+d.minutes/60,base=d.grams*d.price/1000+t*d.watts*d.kwh/1000+t*d.machine;
+  const sum=(base+base*d.failure/(100-d.failure)+d.work*d.wage/60+d.pack)*d.qty+d.setup;
+  const cost=calculate(d).cost+Math.round((d.pack*d.qty+Number.EPSILON)*100);
+  const net=d.margin===0?cost:Math.max(cost,Math.round((sum*100/(100-d.margin)+Number.EPSILON)*100));
+  return {cost,net,gross:net+Math.round(net*d.tax/100),profit:net-cost};
+}
+const offerTotals=rec=>rec.originalTotals||calculate(rec.data);
 function safeRecord(r){
   if(typeof r.id!=='string'||!/^TS-[A-Z0-9-]{4,30}$/.test(r.id)||!Number.isSafeInteger(r.created)||!Number.isFinite(new Date(r.created).getTime()))throw Error('Geçersiz teklif');
   if(r.actual!==null&&(!Number.isFinite(r.actual)||r.actual<0||r.actual>1e12))throw Error('Geçersiz maliyet');
-  return {id:r.id,created:r.created,data:sanitizeData(r.data),actual:r.actual,customer:cleanText(r.customer,65),note:cleanText(r.note,350),
+  return {id:r.id,created:r.created,data:sanitizeData(r.data),originalTotals:originalTotals(r),actual:r.actual,customer:cleanText(r.customer,65),note:cleanText(r.note,350),
     company:cleanText(r.company,55),contact:cleanText(r.contact,65),model:r.method==='model'?safeModelInfo(r.model):null,method:['manual','estimate','ocr','demo','model'].includes(r.method)?r.method:'manual'};
 }
 let settings=defaultConfig(),records=[],settingsDraft,settingsMaterial;
@@ -219,16 +232,16 @@ function refresh(){
   ['offer','save','pdf'].forEach(id=>$(id).disabled=!!err);
   set('amount',err?'—':money(r.gross));set('mobileAmount',err?'—':money(r.gross));
   $('amount').classList.toggle('long',!err&&money(r.gross).length>13);
-  set('profit',err?'—':money(r.profit));set('taxTag',d.tax===0?'KDV %0':'KDV dahil');
+  set('profit',err?'—':money(r.profit));
   $('save').innerHTML=icon('save')+(active&&records.some(r=>r.id===active.id)?'Güncelle':'Kaydet');
   if(err){
     const el=$(err==='time'?'hours':err);
     if(el&&dirty){el.classList.add('bad');el.setAttribute('aria-invalid','true')}
     set('invalid',validationMessage(err));set('tiers','Önce baskı bilgilerini tamamlayın.');set('compareResult','');return;
   }
-  set('cost',money(r.cost));set('net',money(r.net));set('taxName','KDV (%'+tr(d.tax)+')');set('taxValue',money(r.tax));
+  set('cost',money(r.cost));
   set('quantity',d.qty+' adet');$('unitRow').hidden=d.qty===1;set('unit',money(r.unit));
-  $('rows').innerHTML=r.rows.map((v,i)=>i===6&&!v?'':'<div class="line"><span><i class="dot" style="background:'+rowsInfo[i][1]+'"></i>'+rowsInfo[i][0]+'</span><b>'+money(v)+'</b></div>').join('');
+  $('rows').innerHTML=r.rows.map((v,i)=>i===5&&!v?'':'<div class="line"><span><i class="dot" style="background:'+rowsInfo[i][1]+'"></i>'+rowsInfo[i][0]+'</span><b>'+money(v)+'</b></div>').join('');
   $('bar').innerHTML=r.rows.map((v,i)=>!v?'':'<span style="background:'+rowsInfo[i][1]+';flex:'+v+'"></span>').join('');
   $('compareResult').innerHTML=r.atSale===null?'Birim fiyat girerek siparişin kârını veya zararını görün.':'Siparişte '+(r.atSale<0?'zarar':'kâr')+'<b class="'+(r.atSale<0?'negative':'positive')+'">'+money(Math.abs(r.atSale))+'</b>';
   $('tiers').innerHTML='<div><span>Adet</span><span>Birim</span><span>Toplam</span></div>'+[1,10,50].map(qty=>{
@@ -319,7 +332,7 @@ function offerDialog(){
     '<div class="amount">'+money(calc.gross)+'</div><p>'+esc(rec.company)+' · '+esc(rec.id)+'</p>'+
     '<div class="inputs grid"><label class="field full">Müşteri adı<input id="client" placeholder="İsteğe bağlı" maxlength="65" value="'+esc(rec.customer)+'"></label>'+
     '<label class="field full">Teklif notu<textarea id="note" maxlength="350" placeholder="Teslim süresi, ödeme koşulları veya renk…">'+esc(rec.note)+'</textarea></label></div>'+
-    '<div id="actualBox">'+field('actual','Gerçek toplam maliyet','₺',rec.actual??'','KDV hariç','Baskı tamamlanınca girin')+
+    '<div id="actualBox">'+field('actual','Gerçek toplam maliyet','₺',rec.actual??'','','Baskı tamamlanınca girin')+
     '<div class="line"><span>Gerçekleşen kâr</span><b id="realProfit">—</b></div></div>'+
     '<p class="hint">Müşteri PDF’sinde maliyetler ve kâr gösterilmez.'+(rec.method==='estimate'?' Fotoğraf tahmini olduğu belirtilir.':rec.method==='model'?' Modelden hesaplanan fiyatın ön tahmin olduğu belirtilir.':'')+'</p>'+
     '<div class="buttons"><button class="btn border" id="commitOffer">'+icon('save')+'Kaydet</button><button class="btn primary" id="commitPDF">'+icon('file-down')+'Kaydet ve PDF indir</button></div>');
@@ -345,7 +358,7 @@ function renderRecords(){
   const needle=$('search').value.trim().toLocaleLowerCase('tr');
   const visible=records.filter(r=>[r.data.product,r.customer,r.id,r.data.material].join(' ').toLocaleLowerCase('tr').includes(needle));
   $('history').innerHTML=visible.length?visible.map(r=>{
-    const c=calculate(r.data),real=r.actual!==null,profit=real?c.net-Math.round(r.actual*100):c.profit;
+    const c=offerTotals(r),real=r.actual!==null,profit=real?c.net-Math.round(r.actual*100):c.profit;
     return '<article class="card record" data-key="'+esc(r.id)+'"><div class="rec-info"><h2>'+esc(r.data.product)+'</h2>'+
       '<p>'+esc(r.customer||'Müşteri belirtilmedi')+' · '+esc(r.id)+'</p><p>'+dateText(r.created)+' · '+r.data.qty+' adet · '+esc(r.data.material)+'</p></div>'+
       '<div class="price"><strong>'+money(c.gross)+'</strong><p class="'+(profit<0?'negative':'positive')+'">'+(real?'Gerçekleşen':'Tahmini')+' kâr '+money(profit)+'</p></div>'+
@@ -366,11 +379,13 @@ function handleRecord(e){
   if(act==='pdf'){toPDF(r,btn);return}
   const open=()=>{
     fillForm(r.data,r.method,act==='copy'?null:r,r.model);
-    if(act==='copy'){priceMode='saved';active={...r,...currentRecord(),customer:r.customer,note:r.note,actual:null};dirty=true;refresh()}
+    if(act==='copy'){priceMode='saved';active={...r,...currentRecord(),originalTotals:null,customer:r.customer,note:r.note,actual:null};dirty=true;refresh()}
     location.hash='hesapla';route();
     if(act==='actual')offerDialog();else notify(act==='copy'?'Yeni kopya açıldı.':'Teklif düzenlemeye açıldı.');
   };
-  if(dirty)ask('Teklifi aç','Mevcut kaydedilmemiş hesap yerine bu teklifi açmak istiyor musunuz?','Aç',open);else open();
+  if(dirty||r.originalTotals)ask('Teklifi aç',(dirty?'Kaydedilmemiş değişiklikler kaybolacak. ':'')+
+      (r.originalTotals?'Bu teklif önceki hesaplama yöntemiyle kaydedildi. Düzenleme ekranında güncel fiyat hesaplanır. Kaydedene kadar eski tutar korunur.':'Bu teklif açılsın mı?'),'Aç',open);
+  else open();
 }
 function showSettings(config){
   settingsDraft=JSON.parse(JSON.stringify(config));settingsMaterial=config.values.material;
@@ -422,13 +437,13 @@ async function importData(file){
 }
 function guide(){
   showDialog('Kullanım rehberi','<div class="help"><h3>Ürün fotoğrafı</h3><p>Baskıya dokunun. Nesneler birleşiyorsa Renk veya Çiz ile ayırın. Ekle ve Sil ile düzeltip Sadece seçim görünümünde kontrol edin. Bilinen yüksekliği mm olarak girin. Yalnız seçili pikseller ölçüme alınır.</p><h3>Filament fiyatları</h3><p>Fiyatlar menüsünden stoklu tek makara fiyatlarını karşılaştırın. Belirli bir ürünü seçin veya birim fiyatı elle girin. Otomatik tutar en düşük izlenen stoklu üründen gelir. Eski teklifler fiyat değişiminden etkilenmez.</p>'+
-    '<h3>STL/3MF Arşivi</h3><p>Hesaplayıcıdan yüklediğiniz modeller de arşive eklenir. Birden çok dosya için arşivde Model yükle düğmesini kullanın. Önizlemeye dokunarak modeli döndürün, STL birimini kontrol edin veya 3MF içinden bir parça seçin. Doluluk, duvar, destek ve malzeme ayarlarını değiştirip Hesaba aktar ile ayrıntılı maliyeti görün.</p>'+
+    '<h3>STL/3MF Arşivi</h3><p>Hesaplayıcıdan yüklediğiniz modeller de arşive eklenir. Birden çok dosya için arşivde Model yükle düğmesini kullanın. Görselin altında Ürün adı ver seçeneğini kullanın. Kalemden baskı fotoğrafı ekleyebilir veya modelden tahmini baskı görünümü oluşturabilirsiniz. Önizlemeye dokunarak modeli döndürün, STL birimini kontrol edin veya 3MF içinden bir parça seçin. Doluluk, duvar, destek ve malzeme ayarlarını değiştirip Hesaba aktar ile ayrıntılı maliyeti görün.</p>'+
     '<h3>GitHub arşivi</h3><p>Yayınlanan STL ve 3MF dosyalarını her cihazda giriş yapmadan görebilir ve indirebilirsiniz. Yayıncı girişi yalnızca depoya yazabilecek kişiler içindir. Bu oturumdayken yeni modeller herkese açık yayınlanır. Eski modelleri yayınlamak için ayrı onay verin. Depo yöneticileri, model kartındaki Cihazdan ve GitHub’dan sil düğmesiyle iki kopyayı birlikte kaldırabilir. Özel dosyalarınızı yayınlamayın. Yenileme sonrasında oturum bu tarayıcıda açık kalır. Oturumu kapatmak için STL/3MF Arşivi bölümünden Yayıncı çıkışı düğmesini kullanın.</p>'+
     '<h3>3D Fiyat Listesi</h3><p>Arşivde Fiyat listesine ekle ile modelleri bir araya getirin. Adedi listeden değiştirin. Görüntüleyicide Listeyi güncelle ile özel ayarları kaydedin. Her satır ayrı bir baskı işi sayılır. Tahminleri dilimleyiciyle doğrulayın. Fiyat listesi bu tarayıcıda saklanır. Modeller ve fiyat listesi JSON yedeğine dahil edilmez.</p>'+
     '<h3>Dilimleyici ekranı</h3><p>Toplam gramajı ve süreyi gösteren ekranı seçin. Okuma için özeti kırpmanız yararlı olur. Türkçe veya İngilizce değerleri kontrol edip aktarın.</p>'+
     '<h3>Elle giriş ve maliyetler</h3><p>Destekler dahil tek parçanın filamentini ve süresini yazın. Ondalıklar için virgül veya nokta kullanın. Binlik ayırıcı girmeyin. Fire karşılığı, tekrarlanan üretim maliyetinin başarı oranına bölünmesiyle bulunur.</p>'+
-    '<h3>Teklif ve gerçek kâr</h3><p>Teklif oluştur ile müşteriyi ve teslim koşullarını ekleyin. Baskı tamamlandığında Tekliflerim bölümünden gerçek toplam maliyeti girin. Kâr, KDV hariç satıştan maliyet düşülerek hesaplanır.</p>'+
-    '<h3>Veri saklama</h3><p>Fotoğraflar cihazda geçici olarak işlenir. Sayfa yenilendiğinde kaydedilmemiş hesaplar ve fotoğraflar silinir. Yedek dosyasında müşteri bilgileri bulunabilir.</p></div>');
+    '<h3>Teklif ve gerçek kâr</h3><p>Teklif oluştur ile müşteriyi ve teslim koşullarını ekleyin. Baskı tamamlandığında Tekliflerim bölümünden gerçek toplam maliyeti girin. Kâr, satış tutarından maliyet düşülerek hesaplanır.</p>'+
+    '<h3>Veri saklama</h3><p>Ölçüm fotoğrafları ve kaydedilmemiş hesaplar sayfa yenilendiğinde silinir. Ürün kartına eklenen fotoğraf arşivde saklanır ve model yayınlandığında herkes tarafından görülebilir. Yedek dosyasında müşteri bilgileri bulunabilir.</p></div>');
 }
 let installEvent=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
@@ -456,7 +471,7 @@ function init(){
   ['grams','price','sale'].forEach(k=>$(k+'Slot').innerHTML=spec(k));
   $('material').innerHTML=materialOptions;
   $('expenseFields').innerHTML=expenseKeys.map(k=>spec(k)).join('');
-  $('sellFields').innerHTML=spec('margin')+spec('tax');
+  $('sellFields').innerHTML=spec('margin');
   $('defaults').innerHTML='<label class="field">Filament türü<select id="prefmaterial">'+materialOptions+'</select></label>'+templateKeys.map(k=>spec(k,'pref')).join('');
   $('prefprice').closest('label').insertAdjacentHTML('afterend','<div class="pref-auto full"><label><input type="checkbox" id="follow"> Stoklu en düşük fiyatı izle</label><span id="prefRate"></span></div>');
   $('prefmaterial').onchange=changeMaterial;

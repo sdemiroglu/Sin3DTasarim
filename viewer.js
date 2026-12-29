@@ -2,10 +2,11 @@
 /* Çevrimdışı ortografik görüntüleyici. Derinlik tamponu, üst üste gelen yüzeyleri ayırır. */
 const MeshView=(()=>{
   const home=()=>({yaw:-.67,pitch:.66,zoom:1});
-  function draw(canvas,solids,bounds,cam=home(),quick=false){
+  function draw(canvas,solids,bounds,cam=home(),quick=false,print=false){
     const w=canvas.width,h=canvas.height,c=canvas.getContext('2d');
     const image=c.createImageData(w,h),pixels=image.data;
     const depth=new Float32Array(w*h).fill(-Infinity);
+    const normal=print?new Int8Array(w*h*3):null;
     const ca=Math.cos(cam.yaw),sa=Math.sin(cam.yaw),ce=Math.cos(cam.pitch),se=Math.sin(cam.pitch);
     const center=bounds.lo.map((v,i)=>(v+bounds.hi[i])/2);
     let left=Infinity,right=-Infinity,top=-Infinity,bottom=Infinity;
@@ -52,17 +53,87 @@ const MeshView=(()=>{
             const z=z0+u*az+v*bz;
             if(z<depth[t])continue;
             depth[t]=z;
+            if(print){
+              normal[3*t]=Math.round(127*nx*inv);
+              normal[3*t+1]=Math.round(127*ny*inv);
+              normal[3*t+2]=Math.round(127*nz*inv);
+              continue;
+            }
             const j=t*4,light=.98+.065*z/h;
             pixels[j]=red*light;pixels[j+1]=green*light;pixels[j+2]=blue*light;pixels[j+3]=255;
           }
         }
       }
     }
+    if(print)finishPrint(pixels,w,h,normal,depth,scale,dx,dy,ce,se,(center[2]-bounds.lo[2])*scale);
     c.putImageData(image,0,0);
   }
+  // Katmanları ekran koordinatlarına değil parçanın gerçek Z eksenine göre çiz.
+  // Küçük önizlemelerde seçilebilmesi için çizgi aralığı görsel olarak büyütülür.
+  function finishPrint(pixels,w,h,normal,depth,scale,dx,dy,ce,se,base){
+    const shadow=new Float32Array(w*h),temp=new Float32Array(w*h);
+    const layer=2*Math.PI/Math.max(5.7,scale*.20),skin=2*Math.PI/Math.max(4.5,scale*.42);
+    const samples=[];
+    for(const radius of [5,17,48])for(let i=0;i<8;i++){
+      const a=i*Math.PI/4+radius*.17;
+      const x=Math.round(radius*Math.cos(a)),y=Math.round(radius*Math.sin(a));
+      samples.push([x,y,x+y*w,1/radius]);
+    }
+    const {sin,cos,abs,max,min,sqrt,round}=Math,empty=-Infinity;
+    for(let y=0,t=0;y<h;y++)for(let x=0;x<w;x++,t++){
+      const z=depth[t];if(z===empty)continue;
+      const height=max(0,(dy-y)*ce+z*se+base);
+      const sx=round(x+height*.24),sy=round(y+height*(ce-.28*se));
+      if(sx>=0&&sy>=0&&sx<w&&sy<h){
+        const j=sy*w+sx;
+        shadow[j]=max(shadow[j],.42/(1+height*.009));
+      }
+      const nx=normal[3*t]/127,ny=normal[3*t+1]/127,nz=normal[3*t+2]/127;
+      let occ=0;
+      for(let i=0;i<samples.length;i++){
+        const s=samples[i],dz=depth[t+s[2]]-z;
+        if(!(dz>empty))continue;
+        const dist=dz*s[3],facing=(nx*s[0]+ny*s[1])*s[3]+nz*dist;
+        occ+=max(0,facing/sqrt(1+dist*dist)-.08)/(1+abs(dz)*.007);
+      }
+      const up=abs(nz*se-ny*ce),top=max(0,min(1,(up-.9)*12));
+      const v=(dy-y)*se-z*ce;
+      const phase=height*layer,track=((x-dx)*.78+v*.626)*skin;
+      const rib=(.056*sin(phase)-.037*cos(2*phase))*(1-top)+top*(.036*sin(track)-.016*cos(2*track));
+      const light=max(0,-.51*nx-.77*ny+.38*nz);
+      const spec=max(0,-.31*nx-.46*ny+.832*nz)**17;
+      const bounce=max(0,.85*nx-.39*ny-.24*nz)**3;
+      const grain=(((t*1664525+(t%337)*1327217885)>>>12)%127-63)*.00045;
+      const shade=max(.29,1-occ*.06)*(.93+.07*min(1,height/38));
+      const a=(.36+.64*light+rib+grain)*shade;
+      const glint=(41*spec+39*bounce+12*(1-nz)**3)*shade;
+      const j=t*4;
+      pixels[j]=23+216*a+glint;pixels[j+1]=13+108*a**1.4+glint;
+      pixels[j+2]=12+37*a**1.6+glint;pixels[j+3]=255;
+    }
+    // Baskının tabana düşen gölgesini yumuşat.
+    function blur(src,out,width,height,step,stride,r){
+      for(let i=0;i<height;i++){
+        const start=i*stride;let sum=0;
+        for(let x=-r;x<width;x++){
+          if(x+r<width)sum+=src[start+(x+r)*step];
+          if(x>r)sum-=src[start+(x-r-1)*step];
+          if(x>=0)out[start+x*step]=sum/(2*r+1);
+        }
+      }
+    }
+    for(const r of [10,15,9]){
+      blur(shadow,temp,w,h,1,w,r);blur(temp,shadow,h,w,w,1,r);
+    }
+    for(let t=0;t<shadow.length;t++)if(!pixels[t*4+3]&&shadow[t]>.003){
+      pixels[4*t]=46;pixels[4*t+1]=32;pixels[4*t+2]=30;pixels[4*t+3]=255*shadow[t];
+    }
+  }
   function poster(solids,bounds,cam=home()){
-    const cv=newCanvas(396,360);draw(cv,solids,bounds,cam);
-    return cv.toDataURL('image/png');
+    const cv=newCanvas(1024,768);draw(cv,solids,bounds,cam,false,true);
+    const out=newCanvas(576,432),c=out.getContext('2d');
+    c.imageSmoothingQuality='high';c.drawImage(cv,0,0,out.width,out.height);
+    return out.toDataURL('image/png');
   }
   function interactive(cv){
     let cam=home(),solids,bounds,grab=null,frame=0;

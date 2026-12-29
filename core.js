@@ -10,8 +10,8 @@ const TSCore = (() => {
   const limits = {
     qty:[1,9999,true], grams:[0.01,1000000], hours:[0,10000,true], minutes:[0,59,true],
     price:[0,1000000], watts:[0,100000], kwh:[0,10000], machine:[0,100000],
-    failure:[0,99], work:[0,60000], wage:[0,100000], pack:[0,1000000],
-    setup:[0,1000000], margin:[0,99], tax:[0,100], sale:[0,100000000],
+    failure:[0,99], work:[0,60000], wage:[0,100000],
+    setup:[0,1000000], margin:[0,99], sale:[0,100000000],
     density:[0.1,10], speed:[0.1,5000]
   };
   function invalid(d) {
@@ -23,23 +23,23 @@ const TSCore = (() => {
     if(d.hours+d.minutes===0) return 'time';
     return '';
   }
-  // Kuruş cinsinden satırlar toplanır, vergi ve kâr ayrı hesaplanır.
+  // Satış fiyatı, üretim maliyeti ve hedef marj üzerinden hesaplanır.
   function calculate(d) {
     const why=invalid(d);
     if(why) return {error:why};
     const n=d.qty, t=d.hours+d.minutes/60;
     const base=[d.grams*d.price/1000,t*d.watts*d.kwh/1000,t*d.machine];
     const loss=sum(base)*d.failure/(100-d.failure);
-    const rows=[...base,loss,d.work*d.wage/60,d.pack].map(x=>cents(x*n));
+    const rows=[...base,loss,d.work*d.wage/60].map(x=>cents(x*n));
     rows.push(cents(d.setup));
     const cost=sum(rows);
-    const fullCost=(sum(base)+loss+d.work*d.wage/60+d.pack)*n+d.setup;
+    const fullCost=(sum(base)+loss+d.work*d.wage/60)*n+d.setup;
     const net=d.margin===0?cost:Math.max(cost,cents(fullCost*100/(100-d.margin)));
-    const tax=Math.round(net*d.tax/100), gross=net+tax;
+    const gross=net;
     const profit=net-cost;
-    const atSale=d.sale==null||d.sale==='' ? null : Math.round(cents(d.sale)*n*100/(100+d.tax))-cost;
+    const atSale=d.sale==null||d.sale==='' ? null : cents(d.sale)*n-cost;
     if(!Number.isSafeInteger(gross)||gross>99999999999999) return {error:'overflow'};
-    return {rows,cost,net,tax,gross,profit,atSale,unit:Math.round(gross/n)};
+    return {rows,cost,net,gross,profit,atSale,unit:Math.round(gross/n)};
   }
 
   // "Toplam" satırlarına, model/silme kulesi gibi ara sonuçlardan önce bak.

@@ -92,7 +92,7 @@ test('Seçilen makara başka bir ürüne geçmez, elle girilen ve kaydedilen fiy
   assert.equal(P.resolve(newer,'PLA','auto').id,'x');
 });
 test('320 g ve 459 TL/kg örneğinde kuruşlar ve satış tutarı tutarlıdır',()=>{
-  const r=C.calculate({qty:1,grams:320,hours:18,minutes:0,price:459,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,pack:40,setup:0,margin:30,tax:20,sale:'',density:1.24,speed:18});
-  assert.deepEqual(r.rows,[14688,1350,21600,4182,16000,4000,0]);
-  assert.deepEqual([r.cost,r.net,r.tax,r.gross,r.profit],[61820,88314,17663,105977,26494]);
+  const r=C.calculate({qty:1,grams:320,hours:18,minutes:0,price:459,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,setup:0,margin:30,sale:'',density:1.24,speed:18});
+  assert.deepEqual(r.rows,[14688,1350,21600,4182,16000,0]);
+  assert.deepEqual([r.cost,r.net,r.gross,r.profit],[57820,82600,82600,24780]);
 });

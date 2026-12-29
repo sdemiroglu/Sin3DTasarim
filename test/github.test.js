@@ -195,3 +195,31 @@ test('Dal değişikliği reddedilirse genel model ve önizleme silinmez',async()
   assert.equal(s.paths().filter(p=>p.includes(m.key)).length,2);
   assert.equal(s.errors.length,0);
 });
+test('Ad ve kapak diğer cihazda görünür. Özgün model ve dosya adı değişmez',async()=>{
+  const s=fake(),gh=client(s.fetch),writer=await owner(gh),guest=client(s.fetch);
+  const f=new Blob(['MODEL']);
+  const [start]=await writer.upload({...model(gh,'ABC_57.stl',5),title:'Masa ayağı',cover:'print'},f,'data:image/png;base64,AQID');
+  const [first]=await guest.browse();
+  assert.equal(first.title,'Masa ayağı');assert.equal(first.cover,'print');
+  const split=s.calls.length;
+  await writer.editModel(start,'Yedek ayak',null);
+  assert.equal(s.calls.slice(split).filter(r=>r.url.endsWith('/git/blobs')&&r.method==='POST').length,0);
+  const [renamed]=await guest.browse();
+  assert.equal(renamed.title,'Yedek ayak');assert.equal(renamed.cover,'print');
+  await assert.rejects(writer.editModel(first,'Eski görünüm',null),/değişmiş/);
+  await writer.editModel(renamed,'Ayak · Kırmızı','data:image/png;base64,BAUG','photo');
+  const [final]=await guest.browse();
+  assert.equal(final.title,'Ayak · Kırmızı');assert.equal(final.cover,'photo');
+  const original=await guest.download(final);
+  assert.equal(original.name,'ABC_57.stl');assert.equal(await original.text(),'MODEL');
+  assert.equal(s.paths().length,3);assert.equal(s.errors.length,0);
+  await assert.rejects(writer.editModel(final,'X'.repeat(73),null),/geçersiz/);
+  await assert.rejects(writer.editModel(final,'Y','data:text/html;base64,QWI=','photo'),/Önizleme/);
+  assert.equal((await guest.browse())[0].title,final.title);
+  await writer.removeModel(final);assert.equal((await gh.browse()).length,0);
+});
+test('Önceki GitHub kataloğunda başlıksız ürünler okunabilir',async()=>{
+  const row={key:'a'.repeat(32),name:'Eski.3mf',size:1,created:1,poster:true,hashes:['d'.repeat(64)]};
+  const gh=client(async url=>Response.json(url.startsWith(api)?{object:{sha:'a'.repeat(40)}}:{version:1,models:[row]}));
+  const [m]=await gh.browse();assert.equal(m.title,'');assert.equal(m.cover,'');assert.equal(m.name,row.name);
+});

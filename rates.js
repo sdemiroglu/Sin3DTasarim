@@ -12,8 +12,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/microzey-pla-pro-basic",
       "cents": 45900,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "esun-pla-basic",
@@ -23,8 +23,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/esun-pla-basic",
       "cents": 64690,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "sunlu-pla",
@@ -34,8 +34,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/sunlu-pla",
       "cents": 66690,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "iplus",
@@ -45,8 +45,8 @@ const TS_RATES={
       "url": "https://www.istanbulfilament.com/pla-500mms-ten-rengi1kg-1885",
       "cents": 45900,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "filamix-pla-plus",
@@ -56,8 +56,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/filamix-pla-plus",
       "cents": 64690,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "microzey-hs-petg",
@@ -67,8 +67,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/microzey-hs-petg",
       "cents": 41900,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "sunlu-petg",
@@ -78,8 +78,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/sunlu-petg",
       "cents": 55890,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "filamix-hyper-petg",
@@ -89,8 +89,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/filamix-hyper-petg",
       "cents": 62090,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "iabs",
@@ -100,8 +100,8 @@ const TS_RATES={
       "url": "https://www.istanbulfilament.com/abs-siyah-1.75-mm-1kg-muhendislik-filament",
       "cents": 57500,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "sunlu-abs",
@@ -111,8 +111,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/sunlu-abs",
       "cents": 61090,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "filamix-asa",
@@ -122,8 +122,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/filamix-asa",
       "cents": 82690,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "sunlu-asa",
@@ -133,8 +133,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/sunlu-asa",
       "cents": 102390,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "itpu",
@@ -144,8 +144,8 @@ const TS_RATES={
       "url": "https://www.istanbulfilament.com/tpu-95a-filament-naturel-seffaf-1-kg-175mm-005-mm",
       "cents": null,
       "status": "out",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "filamix-tpu",
@@ -155,8 +155,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/filamix-tpu",
       "cents": 95690,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "sunlu-tpu-95a",
@@ -166,8 +166,8 @@ const TS_RATES={
       "url": "https://3dmanya.com/urun/sunlu-tpu-95a",
       "cents": 134590,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     },
     {
       "id": "nylon",
@@ -177,8 +177,8 @@ const TS_RATES={
       "url": "https://www.proff3d.com/sunlu-easy-pa-nylon-filament-black-siyah-1.75mm-1-kg",
       "cents": 119495,
       "status": "ok",
-      "checked": "2026-12-29T17:10:05Z",
-      "attempt": "2026-12-29T17:10:05Z"
+      "checked": "2026-12-29T21:29:36Z",
+      "attempt": "2026-12-29T21:29:36Z"
     }
   ]
 };

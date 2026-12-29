@@ -1,4 +1,4 @@
-# Tai_Soft 3D Baskı Hesaplayıcı v1.4.2
+# Tai_Soft 3D Baskı Hesaplayıcı v1.5.0
 
 **STL veya 3MF yükleyin, bir fotoğraftan ölçüm yapın ya da dilimleyici özetini okutun.** FDM/FFF baskılara yönelik Türkçe uygulama, dosyalarınızı cihazınızda işler ve baskı maliyetinizi hesaplar. PDF teklif ve yedek oluşturabilir. Mağaza kontrolü için API anahtarı gerekmez.
 
@@ -8,22 +8,22 @@
 - **Günlük fiyat takibi, Android ve iPhone için** aşağıdaki GitHub Pages kurulumunu tamamlayıp HTTPS adresini açın.
 - **Önceki sürümden geçerken** önce Ayarlar → Yedekle ile teklif ve ayarlarınızı indirin. Aynı site adresinde ve tarayıcıda eski kayıtlar okunur. Adres veya cihaz değiştiyse Ayarlar → İçe aktar ile yedeği yükleyin. Eski örnek birim fiyatları otomatik takibe geçer. Farklı kaydedilen alış fiyatları korunur. Kaydedilmiş teklifler, oluşturuldukları fiyatı kullanmaya devam eder.
 
-## v1.4.2 · Herkese açık GitHub arşivi
+## v1.5.0 · Herkese açık GitHub arşivi
 
 **Hedef site** [Sin3DTasarim](https://sdemiroglu.github.io/Sin3DTasarim/). **Depo** [sdemiroglu/Sin3DTasarim](https://github.com/sdemiroglu/Sin3DTasarim). Site kodu ve model dosyaları ayrı dallardadır.
 
 ### Farklı bir cihazdan görüntüleme
 
-1. Yayınlanmış v1.4.2 sitesini açıp **STL/3MF Arşivi** bölümüne geçin. Modelleri görmek için GitHub hesabı veya anahtar gerekmez.
+1. Yayınlanmış v1.5.0 sitesini açıp **STL/3MF Arşivi** bölümüne geçin. Modelleri görmek için GitHub hesabı veya anahtar gerekmez.
 2. **GitHub** etiketi uzak kayıtları, **GitHub ve cihaz** her iki yerdeki modelleri, **Bu cihaz** yalnızca yerel kayıtları gösterir. Yeni yayınlar için **Yenile** düğmesini kullanın. İnternet bağlantısı gerekir.
-3. Genel arşiv önce dosya adlarını ve önizlemeleri getirir. **Görüntüle** veya **Fiyat listesine ekle** ile asıl dosya indirilir, doğrulanır ve cihazda işlenir. Bir cihazda kullanılan fiyatlar, müşteri kayıtları, teklifler ve ayarlar diğer cihazlara gönderilmez.
+3. Genel arşiv önce ürün kartlarını ve önizlemeleri getirir. **Görüntüle** veya **Fiyat listesine ekle** ile asıl dosya indirilir, doğrulanır ve cihazda işlenir. Bir cihazda kullanılan fiyatlar, müşteri kayıtları, teklifler ve ayarlar diğer cihazlara gönderilmez.
 4. Giriş yapmayan ziyaretçiler kendi modellerini yerel olarak kullanabilir. Bunlar otomatik olarak herkese açılmaz.
 
 ### Yayıncı için kurulum
 
 1. Aşağıdaki **GitHub Pages ve otomatik güncelleme** bölümüne göre uygulamayı mevcut depo kökünde güncelleyin. Depo herkese açık ve en az bir kayda sahip olmalıdır. Özel depolardaki dosyalar herkese açık arşivde görüntülenemez. Bu uygulama deponun görünürlüğünü değiştirmez.
 2. [GitHub’da kısa süreli bir fine-grained token oluşturun](https://github.com/settings/personal-access-tokens/new). GitHub hesabının bu depoya yazma izni olmalıdır. **Resource owner** için `sdemiroglu`, **Only select repositories** için yalnızca `Sin3DTasarim`, **Repository permissions → Contents** için **Read and write** seçin. Anahtara ek Administration veya iş akışı izni vermeyin. Bu yetki depo içeriğine yazabilir. Anahtarı sohbet, e-posta, URL, dosya ve kaynak kodunda paylaşmayın.
-3. Kendi güvendiğiniz uygulama kopyasında **STL/3MF Arşivi → Yayıncı girişi** ile anahtarı girin. **Yayınlamayı aç** düğmesi, açık oturumda arşivden veya hesaplayıcıdan yüklediğiniz ve geometri kontrolünden geçen yeni modelleri otomatik olarak yayınlar. Dosya adı, içerik, tarih ve varsa önizleme herkese açılır. 3MF dosyalarında proje ve yazıcı bilgileri bulunabilir. Sadece paylaşma hakkınız olan herkese açık dosyaları seçin.
+3. Kendi güvendiğiniz uygulama kopyasında **STL/3MF Arşivi → Yayıncı girişi** ile anahtarı girin. **Yayınlamayı aç** düğmesi, açık oturumda arşivden veya hesaplayıcıdan yüklediğiniz ve geometri kontrolünden geçen yeni modelleri otomatik olarak yayınlar. Ürün adı, dosya adı, içerik, tarih ve varsa önizleme veya baskı fotoğrafı herkese açılır. 3MF dosyalarında proje ve yazıcı bilgileri bulunabilir. Sadece paylaşma hakkınız olan herkese açık dosyaları seçin.
 4. Eski arşiv için ilk dosyaların bulunduğu cihazda, eski tarayıcı profilinde ve aynı site adresinde güncellenmiş uygulamayı açın. Bir modelin kartından **GitHub’da yayınla** veya **Yerel modelleri yayınla** düğmesini kullanın. İsimleri gözden geçirip onaylayın. Eski yerel HTML ile site adresi farklı depolama alanları kullanabilir. Gerekirse eski kopyadan dosyaları indirip yeni uygulamada seçin.
 5. Sekmeyi açık tutun. Yayın tamamlandığında kartta **GitHub ve cihaz** görünür. Başka bir cihazda arşivi yenileyip açarak sonucu kontrol edin. İşiniz bitince **Yayıncı çıkışı** düğmesine basın. Bu işlem aynı site ve tarayıcı profilindeki yayıncı kaydını siler. Modeller ve fiyat listesi korunur. Anahtar açığa çıkarsa hemen GitHub’dan iptal edin.
 
@@ -53,9 +53,17 @@
 1. Üst menüde **STL/3MF Arşivi**’ni açın. **Model yükle** ile bir veya daha fazla dosya seçin ya da dosyaları bırakma alanına sürükleyin. Hesaplayıcıdan seçtiğiniz veya bıraktığınız modeller de otomatik arşivlenir. Birden fazla dosya seçildiğinde arşiv açılır. Örnek model arşive eklenmez.
 2. Kartlarda modelden üretilen önizleme, ölçüler, tahmini filament miktarı, süre ve satış fiyatı bulunur. İlk hesapta Ayarlar’daki malzeme ve giderler, %15 doluluk, 1,2 mm duvar, %100 ölçek ve sıfır destek kullanılır. STL birimi başlangıçta milimetredir. 3MF için dosyadaki birim kullanılır.
 3. Önizlemeye veya **Görüntüle** düğmesine basın. Döndürme, yakınlaştırma, birim, ölçek ve parça seçimi burada bulunur. **Listeye ekle** ile düzenlediğiniz baskı ayarlarını kaydedin. Karttaki **Fiyat listesine ekle** varsayılan ayarları kullanır.
-4. **3D Fiyat Listesi** bölümünde modellerin adedini değiştirin. Her satır ayrı bir baskı işidir. Hazırlık gideri satır başına bir kez uygulanır. Satış tutarları KDV’yi içerir. Otomatik fiyatlar kayıtlı güncel katalogdan, elle girilen fiyatlar satır ayarından alınır. Fiyat listesi teklif değildir. Giderler ve otomatik fiyatlar değiştikçe yeniden hesaplanır.
-5. **Ayarla** ile değişiklik yapıp **Listeyi güncelle** düğmesine basın. **Hesaba aktar** seçili modelin adını, adedini, malzemesini, tahmini ağırlığını ve süresini hesaplayıcıya aktarır. Kaydedilmemiş bir hesabınız varsa değiştirmeden önce onay istenir. Hesaplayıcıda maliyetleri inceleyip teklif oluşturabilirsiniz. Hesaplayıcıdan model yükleyip **Listeye ekle** düğmesine basarsanız o hesap için değiştirdiğiniz gider, marj ve vergi değerleri ilgili satırda korunur.
+4. **3D Fiyat Listesi** bölümünde modellerin adedini değiştirin. Her satır ayrı bir baskı işidir. Hazırlık gideri satır başına bir kez uygulanır. Otomatik fiyatlar kayıtlı güncel katalogdan, elle girilen fiyatlar satır ayarından alınır. Fiyat listesi teklif değildir. Giderler ve otomatik fiyatlar değiştikçe yeniden hesaplanır.
+5. **Ayarla** ile değişiklik yapıp **Listeyi güncelle** düğmesine basın. **Hesaba aktar** seçili modelin adını, adedini, malzemesini, tahmini ağırlığını ve süresini hesaplayıcıya aktarır. Kaydedilmemiş bir hesabınız varsa değiştirmeden önce onay istenir. Hesaplayıcıda maliyetleri inceleyip teklif oluşturabilirsiniz. Hesaplayıcıdan model yükleyip **Listeye ekle** düğmesine basarsanız o hesap için değiştirdiğiniz gider ve marj değerleri ilgili satırda korunur.
 6. **Listeden çıkar** yalnızca fiyat satırını kaldırır. Dosya arşivde kalır. Model kartındaki indirme düğmesi özgün dosyayı verir. Çöp kutusu onaydan sonra dosyanın cihazdaki kopyasını, yerel önizlemeyi ve fiyat satırını siler. Önceden kaydedilen teklifler korunur.
+
+### Ürün adı ve baskı önizlemesi
+
+- **Ürün adı ver** düğmesi görselin hemen altındadır. 72 karaktere kadar bir ad yazıp kaydedin. Sonradan değiştirmek için ürün adına veya kaleme tıklayın. Bu ad arşivde, 3D fiyat listesinde ve hesaba aktarımda kullanılır. Ürün ve dosya adına göre arama yapabilirsiniz. İndirmede özgün dosya adı korunur.
+- **Baskı simülasyonu** dosyadaki geometriyi kullanır. Katman dokusu, üst yüzey çizgileri, ışık ve gölgeler baskının yaklaşık görünümünü verir. Renk ve katman aralığı temsilidir. Gerçek sonuç filament ve baskı ayarlarına bağlıdır.
+- **Baskı fotoğrafı seç** ile JPG, PNG veya WebP biçimindeki fotoğrafınızı karta ekleyin. Uygulama görselin uzun kenarını en çok 720 piksele indirir. **Modelden oluştur** yeniden simülasyon üretir. Bu işlem yalnızca GitHub’da bulunan bir modelde özgün dosyayı indirir. Her iki seçenekte de 3D modelin geometrisi ve fiyatı korunur.
+- Yerel bir kartı düzenlemek için giriş gerekmez. Ortak bir kartta **Yayıncı girişi** yapın ve **GitHub’a kaydet** düğmesine basın. Ürün adı ve önizlemesi herkes tarafından görülebilir. Diğer cihazlarda **Yenile** ile güncel listeyi alın. Önceki sürümde yayınlanmış ve yalnızca GitHub’da bulunan modellerin görselini güncellemek için **Modelden oluştur** seçeneğini kullanın.
+- Cihazda kayıtlı eski önizlemeler arşiv açıldığında sırayla yenilenir. Fotoğraf seçtiğiniz kartların görselleri korunur.
 
 ### Saklama ve büyük dosyalar
 
@@ -66,7 +74,7 @@
 
 ### Kurulum ve deneme
 
-- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.4.2 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
+- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.5.0 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
 - **GitHub Pages kullanıyorsanız** mevcut projenizin köküne güncel paketin içeriğini yükleyin. Alt klasörleri ve `.github/workflows/filament.yml` dosyasını da güncelleyin. Yayın işlemi tamamlandıktan sonra yeni sürüme geçmek için sayfayı yenileyin. Eski sekme açıksa kaydedilmemiş hesabı kaydedip sekmeyi kapatın ve siteyi tekrar açın.
 - **Yerel kullanıyorsanız** ZIP’in tamamını çıkardığınızda `index.html` içinden STL ve 3MF açabilirsiniz. PDF ve ekran okuma dâhil yerel kullanım için tek dosyalık HTML sürümü tüm bileşenleri içerir.
 - Model okuyucusu ve örnek 3MF uygulamaya gömülüdür. Model yüklenirken başka bir dosya indirilmez. Tarayıcı arka planda çalışmaya izin vermediğinde aynı model okuyucusu açık sekmede çalışır. Bu durumda büyük dosyalar işlenirken sekme kısa süreyle yanıt vermeyebilir.
@@ -159,7 +167,7 @@ Fotoğraf bir ön tahmin verir. Uygulama görünür alanı renk ve sınırların
 
 ## Giderler ve satış
 
-Otomatik güncelleme filament fiyatları için geçerlidir. Diğer ilk değerler örnektir. Elektrik ücretini, makine giderini, işçiliği, fire oranını, hedef marjı ve uygulanacak KDV oranını kendinize göre düzenleyin. Ayarlara kaydettiğiniz varsayılanlar yeni hesaplarda uygulanır.
+Otomatik güncelleme filament fiyatları için geçerlidir. Diğer ilk değerler örnektir. Elektrik ücretini, makine giderini, işçiliği, fire oranını ve hedef marjı kendinize göre düzenleyin. Ayarlara kaydettiğiniz varsayılanlar yeni hesaplarda uygulanır.
 
 | Kalem | Hesap |
 | --- | --- |
@@ -168,31 +176,30 @@ Otomatik güncelleme filament fiyatları için geçerlidir. Diğer ilk değerler
 | Makine | Saat × makinenin saatlik bakım ve amortisman bedeli |
 | Fire | İlk üç kalemin toplamı × başarısızlık oranı ÷ (1 − başarısızlık oranı) |
 | İşçilik | Dakika × saatlik ücret ÷ 60 |
-| Sipariş | Adet × (üretim + fire + işçilik + paketleme) + tek seferlik hazırlık |
-| KDV hariç satış | Toplam maliyet ÷ (1 − hedef kâr marjı) |
-| Müşteri toplamı | KDV hariç satış + KDV |
-| Gerçekleşen kâr | KDV hariç satış − gerçekleşen toplam maliyet |
+| Sipariş | Adet × (üretim + fire + işçilik) + tek seferlik hazırlık |
+| Satış fiyatı | Toplam maliyet ÷ (1 − hedef kâr marjı) |
+| Gerçekleşen kâr | Satış tutarı − gerçekleşen toplam maliyet |
 
 Yüzdeler formüllerde kesir olarak kullanılır. Hedef marj, net satış tutarı üzerinden hesaplanır. Satış hesabında ara değerlerin hassasiyeti korunur. Ekrandaki gider satırları kuruşa yuvarlanır. Birim fiyat yuvarlaması çoklu işlerde birkaç kuruşluk fark oluşturabilir. Kâr hesabı yalnızca girdiğiniz giderleri kapsar.
 
-**Örnek baskı** için 320 g PLA, 459 TL/kg, 18 saat, 150 W, 5 TL/kWh, 12 TL/sa makine, %10 başarısız baskı, 20 dakika işçilik, 480 TL/sa işçilik ücreti ve 40 TL paketleme kullanıldığında sonuç aşağıdaki gibidir.
+**Örnek baskı** için 320 g PLA, 459 TL/kg, 18 saat, 150 W, 5 TL/kWh, 12 TL/sa makine, %10 başarısız baskı, 20 dakika işçilik ve 480 TL/sa işçilik ücreti kullanıldığında sonuç aşağıdaki gibidir.
 
 | Örnek sonuç | Tutar |
 | --- | ---: |
 | Filament, elektrik, makine | 146,88 + 13,50 + 216,00 TL |
-| Fire, işçilik, paketleme | 41,82 + 160,00 + 40,00 TL |
-| Toplam maliyet | **618,20 TL** |
-| KDV hariç satış, %30 marj | 883,14 TL |
-| Örnek KDV, %20 | 176,63 TL |
-| Müşteri toplamı | **1.059,77 TL** |
-| Tahmini kâr | 264,94 TL |
+| Fire, işçilik | 41,82 + 160,00 TL |
+| Toplam maliyet | **578,20 TL** |
+| Satış fiyatı, %30 marj | **826,00 TL** |
+| Tahmini kâr | 247,80 TL |
 
 ## Teklif, PDF ve yedek
 
+Yeni hesaplar ve 3D fiyat listesi yalnızca yukarıdaki giderlerle fiyatlandırılır. Daha önce kaydedilmiş tekliflerin toplamları geçmişte ve doğrudan indirilen PDF’de korunur. Düzenlemek için açtığınızda güncel formül uygulanır. Aynı teklifin üzerine kaydettikten sonra yeni tutar geçerli olur.
+
 - **Teklif oluştur** ile müşteri adını ve teslim koşullarını ekleyin. PDF’de Tai_Soft logosu, işletme iletişimi ve satış tutarları bulunur. Üretim maliyetleri ve kâr müşteriye gösterilmez.
 - **Kaydet** teklifin geçerli tarayıcıdaki kopyasını oluşturur. **PDF indir** doğrudan çıktı verir. PDF indirmek tek başına kayıt oluşturmaz.
-- **Tekliflerim** bölümünden bir teklifi düzenleyebilir, kopyalayabilir, arayabilir veya silebilirsiniz. Para simgesinden iş tamamlandığında tüm adetlerin KDV hariç gerçek toplam maliyetini girin.
-- Ürün fotoğrafları ve ekran görüntüleri tekliflere veya yedeğe eklenmez. Sayfa yenilendiğinde bu görüntüler silinir. Model önizlemeleri arşivde saklanır. Kaydetmediğiniz değişiklikler de sayfa yenilendiğinde kaybolur.
+- **Tekliflerim** bölümünden bir teklifi düzenleyebilir, kopyalayabilir, arayabilir veya silebilirsiniz. Para simgesinden iş tamamlandığında tüm adetlerin gerçek toplam maliyetini girin.
+- Hesaplamada kullanılan ölçüm fotoğrafları ve ekran görüntüleri tekliflere veya yedeğe eklenmez. Sayfa yenilendiğinde bu görüntüler silinir. Model önizlemeleri arşivde saklanır. Kaydetmediğiniz değişiklikler de sayfa yenilendiğinde kaybolur.
 - Kayıtlar tarayıcıya ve site adresine bağlıdır. Cihazlar arasında otomatik eşitleme yoktur. **Ayarlar → Yedekle** ile JSON dosyası alın. Diğer cihazda **İçe aktar** ile yükleyin. Aynı numaralı teklifler korunur, ayarlar yedekten alınır.
 - Müşteri bilgilerini içeren yedekleri ve teklifleri GitHub deposuna yüklemeyin.
 
@@ -214,7 +221,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 [Yerel test adresi](http://127.0.0.1:8080/)
 
 - `scripts/sources.json` takip edilen ürünleri içerir. `scripts/prices.py` ürün kimliğini, net ağırlığı, TL fiyatını ve stok durumunu doğrular. Tüm fiyat sorguları başarısız olursa mevcut dosyaları koruyarak işlemi durdurur. Mağaza sayfası değişirse kaynaklar yeniden kontrol edilmelidir.
-- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v142_release` klasörüne yazılır.
+- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v150_release` klasörüne yazılır.
 - `github.js` herkese açık model dizinini okur, dosyaları doğrular ve yetkili yayınları ayrı dala yazar.
 - `archive.js` model arşivini, önizlemeleri ve 3D fiyat listesi işlemlerini yönetir.
 - `scripts/model-loader.js` arka planda ve sekmede dosya okuma yollarını, `scripts/model-ui.js` model ekranını yönetir. Kaynakları düzenledikten sonra `scripts/build.py` çalıştırın. Oluşturulan `models.js` derlemede yeniden yazılır.

@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
-  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.4.2</title>
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.5.0</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -92,7 +92,7 @@
     <section class="card panel" id="pricing">
      <div class="panel-head"><h2><i data-ico="chart-no-axes-combined"></i>Satış ayarları</h2></div>
      <div id="sellFields" class="grid inputs"></div>
-     <p class="hint">Kâr marjı, KDV hariç satış tutarının yüzdesidir. Geçerli KDV oranını siz belirleyin.</p>
+     <p class="hint">Kâr marjı, kârın satış fiyatına oranıdır.</p>
      <div class="compare"><div id="saleSlot"></div><div id="compareResult"></div></div>
     </section>
    </div>
@@ -100,7 +100,7 @@
     <section class="card summary" id="summary">
      <div class="blue">
       <div class="line-art" aria-hidden="true"></div>
-      <div class="result-title">Önerilen satış fiyatı <span class="tax-tag" id="taxTag">KDV dahil</span></div>
+      <div class="result-title">Önerilen satış fiyatı</div>
       <div class="amount" id="amount" aria-live="polite">—</div>
       <div class="profit"><i data-ico="trending-up"></i>Tahmini kâr <strong id="profit">—</strong></div>
      </div>
@@ -112,8 +112,6 @@
        <div id="rows"></div>
        <div class="line total"><b>Toplam maliyet</b><b id="cost">—</b></div>
        <div class="line" id="unitRow" hidden><span>Birim satış fiyatı</span><b id="unit">—</b></div>
-       <div class="line"><span>KDV hariç satış</span><b id="net">—</b></div>
-       <div class="line"><span id="taxName">KDV</span><b id="taxValue">—</b></div>
       </div>
       <button class="btn primary wide" id="offer"><i data-ico="file-text"></i>Teklif oluştur<i data-ico="arrow-right"></i></button>
       <div class="action-pair">
@@ -132,7 +130,7 @@
  </section>
  <section id="arsiv" hidden>
   <div class="page-title">
-   <div><h1>STL/3MF Arşivi</h1><p>Modelleri önizleyin, ölçülerini kontrol edin ve baskı fiyatlarını karşılaştırın.</p></div>
+   <div><h1>STL/3MF Arşivi</h1><p>Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.</p></div>
    <button class="btn primary new" id="archiveAdd"><i data-ico="upload"></i>Model yükle</button>
    <input type="file" id="archiveInput" multiple hidden accept=".stl,.3mf,model/stl,model/3mf">
   </div>
@@ -157,7 +155,7 @@
     <button id="showPrices" aria-pressed="false">3D Fiyat Listesi <span id="listCount">0</span></button>
    </div>
    <div class="archive-filters" id="archiveFilters">
-    <label class="control"><i data-ico="search"></i><input type="search" id="archiveSearch" aria-label="Dosya adı ara" placeholder="Dosya adı ara"></label>
+    <label class="control"><i data-ico="search"></i><input type="search" id="archiveSearch" aria-label="Ürün veya dosya ara" placeholder="Ürün veya dosya ara"></label>
     <label class="control"><select id="archiveType" aria-label="Dosya türü"><option value="">Tüm türler</option><option>STL</option><option>3MF</option></select></label>
    </div>
   </div>
@@ -214,7 +212,7 @@
   </div>
  </section>
 </main>
-<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.4.2</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.5.0</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
 <input hidden id="importRates" type="file" accept=".json,application/json">
 <dialog id="modal" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>

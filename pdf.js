@@ -1,7 +1,7 @@
 'use strict';
 // Teklif PDF'si daima satış verilerinden hazırlanır. İç giderler eklenmez.
 async function makePDF(rec){
-  const d=rec.data,c=TSCore.calculate(d);
+  const d=rec.data,c=offerTotals(rec);
   if(c.error)throw Error(c.error);
   const [regularBytes,boldBytes,logoBytes]=await Promise.all([
     fileBytes('assets/pdf/Regular.ttf'),fileBytes('assets/pdf/Bold.ttf'),fileBytes('assets/icon-192.png'),
@@ -54,20 +54,16 @@ async function makePDF(rec){
   label(d.product,56,280,12,bold,ink,'left',186);
   label(d.material+' filament',56,301,10,font,muted,'left',190);
   label(String(d.qty),289,283,11,bold,ink,'right');
-  label(cash(Math.round(c.net/d.qty)),407,283,11,font,ink,'right',101);
-  label(cash(c.net),539,283,11,bold,ink,'right',119);
+  label(cash(Math.round(c.gross/d.qty)),407,283,11,font,ink,'right',101);
+  label(cash(c.gross),539,283,11,bold,ink,'right',119);
   bar(326);
-  label('KDV hariç birim fiyatlar yuvarlanmıştır.',43,346,9,font,muted);
-  label('Ara toplam',282,379,11,font,muted);
-  label(cash(c.net),539,379,11,bold,ink,'right',130);
-  label('KDV (%'+tr(d.tax)+')',282,406,11,font,muted);
-  label(cash(c.tax),539,406,11,bold,ink,'right',130);
-  box(267,424,285,55,pale);
-  label('Genel toplam',282,457,12,bold,blue);
-  label(cash(c.gross),539,457,17,bold,blue,'right',150);
+  label('Birim fiyatlar kuruşa yuvarlanmıştır.',43,348,9,font,muted);
+  box(267,366,285,55,pale);
+  label('Genel toplam',282,399,12,bold,blue);
+  label(cash(c.gross),539,399,17,bold,blue,'right',150);
   if(rec.note){
-    label('TEKLİF NOTU',43,529,10,bold,blue);
-    paragraph(rec.note.replace(/\s*\n\s*/g,'  '),43,554,505,10.5,16);
+    label('TEKLİF NOTU',43,475,10,bold,blue);
+    paragraph(rec.note.replace(/\s*\n\s*/g,'  '),43,500,505,10.5,16);
   }
   if(rec.method==='estimate')label('Fotoğrafa dayalı ön tahmindir. Kesin tutar, model dilimlendikten sonra doğrulanmalıdır.',43,711,10,bold,muted,'left',507);
   if(rec.method==='model'){

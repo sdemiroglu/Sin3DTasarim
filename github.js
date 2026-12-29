@@ -25,7 +25,12 @@ const TaiGitHub=(()=>{
       check(Number.isSafeInteger(row.size)&&row.size>0&&Number.isSafeInteger(row.created)&&row.created>0&&row.created<8.64e15);
       check(Array.isArray(row.hashes)&&row.hashes.length===Math.ceil(row.size/chunkSize)&&row.hashes.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)));
       check(typeof row.poster==='boolean');
-      return {key:row.key,name:row.name,size:row.size,created:row.created,hashes:row.hashes,poster:row.poster};
+      const title=row.title??'',cover=row.cover??'',edition=row.edition??'';
+      check(typeof title==='string'&&title.length<=72&&!/[\x00-\x1f\x7f]/.test(title));
+      check(['','print','photo'].includes(cover)&&(!cover||row.poster));
+      check(edition===''||modelId(edition));
+      return {key:row.key,name:row.name,size:row.size,created:row.created,hashes:row.hashes,poster:row.poster,
+        title:title.trim(),cover,edition};
     });
   }
   function path(row,i){
@@ -150,7 +155,8 @@ const TaiGitHub=(()=>{
       const obj=await call('/git/blobs','POST',{encoding:'base64',content});check(oid(obj.sha));return obj.sha;
     }
     async function upload(record,file,poster,progress=()=>{}){
-      const row={key:record.key,name:record.name,size:file.size,created:record.created,poster:!!poster,hashes:[]};
+      const row={key:record.key,name:record.name,size:file.size,created:record.created,poster:!!poster,hashes:[],
+        title:record.title||'',cover:poster?(record.cover||''):'',edition:''};
       check(modelId(row.key)&&row.size>0&&row.size===record.size&&/\.(stl|3mf)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name)&&row.name.length<=512);
       const files=[],count=Math.ceil(file.size/chunkSize);
       for(let i=0;i<count;i++){
@@ -173,6 +179,23 @@ const TaiGitHub=(()=>{
           return null;
         }
         return {next:[row,...models],entries};
+      });
+    }
+    async function editModel(selected,title,poster,cover){
+      const wanted=parse({version:1,models:[selected]})[0];
+      const updated=parse({version:1,models:[{...wanted,title,edition:randomKey(),
+        ...(poster?{poster:true,cover}:{})}]})[0];
+      const entries=[];
+      if(poster){
+        check(/^data:image\/png;base64,[a-zA-Z0-9+/]+=*$/.test(poster)&&['photo','print'].includes(cover),
+          'Önizleme kaydedilemedi.');
+        entries.push({path:posterPath(wanted.key),type:'blob',mode:'100644',sha:await blob(poster.split(',')[1])});
+      }
+      return changeArchive('Ürün kartını güncelle',models=>{
+        const current=models.find(m=>m.key===wanted.key);
+        check(current&&JSON.stringify(current)===JSON.stringify(wanted),
+          'Bu ürün başka bir oturumda değişmiş veya silinmiş. Arşivi yenileyin.');
+        return {next:models.map(m=>m.key===wanted.key?updated:m),entries};
       });
     }
     async function removeModel(selected){
@@ -213,7 +236,7 @@ const TaiGitHub=(()=>{
         }
       }
     }
-    return {upload,removeModel,get admin(){return admin},
+    return {upload,editModel,removeModel,get admin(){return admin},
       latest:async()=>{const s=await state();return snapshot(s.models,s.head||branch)}};
   }
   // localStorage yalnızca sekmelerin çıkışı hemen algılaması için rastgele bir
@@ -284,6 +307,7 @@ const TaiGitHub=(()=>{
       return {id,actor:{
         get admin(){return actor?.admin===true},
         latest:async()=>(await verified()).latest(),
+        editModel:async(...args)=>(await verified()).editModel(...args),
         removeModel:async row=>(await verified()).removeModel(row),
         upload:async(...args)=>(await verified()).upload(...args)
       }};

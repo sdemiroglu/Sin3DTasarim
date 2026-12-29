@@ -78,7 +78,7 @@ nav a[aria-current]:after{content:"";position:absolute;left:0;right:0;bottom:-1p
 .source-status{margin-top:11px;padding:0 4px;gap:6px;font-size:13px;color:#345472}
 .source-status button{color:var(--blue);flex:none}
 .source.drag{outline:2px dashed var(--blue)}
-.tag,.tax-tag,.badge{font-size:12px;font-weight:560;line-height:1.5;gap:5px;border-radius:7px;background:#eff4fd;color:#4569a4;padding:5px 9px}
+.tag,.badge{font-size:12px;font-weight:560;line-height:1.5;gap:5px;border-radius:7px;background:#eff4fd;color:#4569a4;padding:5px 9px}
 .tag{min-height:29px}
 .tag .ico{width:15px;height:15px}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 21px}
@@ -119,7 +119,8 @@ details.panel{padding-block:21px}
 .line-art{position:absolute;z-index:-1;right:-1px;bottom:-2px;opacity:.62;width:66%;height:100%;pointer-events:none}
 .line-art svg{width:100%;height:100%}
 .result-title{font-size:15px;font-weight:550;gap:5px}
-.tax-tag{background:#ffffff24;color:white;border:1px solid #ffffff2b;white-space:nowrap;font-size:11.5px;padding:3px 9px}
+#sellFields,#expenseFields .field:last-child{grid-column:1/-1}
+#sellFields{grid-template-columns:1fr}
 .amount{font-size:clamp(36px,3.3vw,46px);font-weight:740;letter-spacing:-.045em;line-height:1.26;margin:11px 0 16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .amount.long{font-size:27px}
 .profit{gap:7px;font-size:14px;font-weight:500}
@@ -530,10 +531,24 @@ dialog.large:has(.photo-editor){width:min(880px,94vw)}
 .archive-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(257px,100%),1fr));gap:18px}
 .archive-grid .empty{grid-column:1/-1}
 .archive-card{display:flex;flex-direction:column;overflow:hidden}
-.archive-preview{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:184px;background:radial-gradient(#a7bfdb63 .85px,transparent 1px) 0 0/16px 16px,linear-gradient(145deg,#f8fbff,#e7f0fd);overflow:hidden}
+.archive-preview{position:relative;isolation:isolate;display:grid;place-items:center;width:100%;height:210px;background:radial-gradient(ellipse at 32% 12%,#fff 0,#f1f4f8 57%,#dfe6ef);overflow:hidden}
 .archive-preview:focus-visible{outline-offset:-4px}
-.archive-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;filter:drop-shadow(1px 8px 6px #52361424);transition:transform .25s}
-.archive-preview:hover img{transform:scale(1.06)}
+.archive-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:transform .25s}
+.archive-preview:hover img{transform:scale(1.045)}
+.archive-preview.print-photo{background:#edf1f6}
+.cover-caption{position:absolute;left:10px;bottom:9px;font-size:10.5px;font-weight:600;color:#45536b;background:#fffffff2;border-radius:6px;line-height:1.5;padding:3px 7px}
+.product-title{display:flex;width:100%;align-items:center;justify-content:space-between;text-align:left;gap:8px;font-weight:650;line-height:1.35;min-height:35px}
+.product-title span{min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.product-title .ico{flex:none;width:29px;height:29px;padding:6px;border-radius:8px;background:var(--soft);color:var(--blue)}
+.product-title.untitled,.product-title:hover{color:var(--blue)}
+.product-title.untitled{font-size:15px}
+.archive-body h2:has(.product-title),.archive-row h2:has(.product-title){display:block;overflow:visible}
+.cover-display{background:linear-gradient(145deg,#fafbfd,#e8edf4);border-radius:14px;margin:15px 0 12px;overflow:hidden;display:grid;place-items:center}
+.cover-display img{width:100%;height:clamp(150px,27vh,270px);object-fit:contain}
+.cover-options{display:flex;flex-wrap:wrap;gap:8px}
+.cover-options .btn.small{flex:1;padding-inline:9px}
+.product-editor .hint{margin-top:8px}
+.product-editor .error:empty{display:none}
 .archive-preview>.ico{font-size:35px;color:#7393c0}
 .preview-hover{position:absolute;bottom:10px;right:10px;width:32px;height:32px;border-radius:9px;font-size:14px}
 .archive-body{flex:1;display:flex;flex-direction:column;padding:17px;gap:5px}

@@ -5,7 +5,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const G=require('../geometry.js'),C=require('../core.js');
 const source=name=>fs.readFileSync(__dirname+'/../'+name,'utf8');
 const file=name=>new File([fs.readFileSync(__dirname+'/../assets/model/'+name)],name);
-const defaults={material:'PLA',qty:1,price:459,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,pack:40,setup:20,margin:30,tax:20,sale:'',speed:18,density:1.24};
+const defaults={material:'PLA',qty:1,price:459,watts:150,kwh:5,machine:12,failure:10,work:20,wage:480,setup:20,margin:30,sale:'',speed:18,density:1.24};
 
 // Tarayıcı dışı testler için anahtar ve nesne kopyalama davranışını taklit eder.
 function fixtureDB(){
@@ -124,7 +124,7 @@ test('Silinmiş bir arşiv kaydı geç gelen bir güncelleme ile geri oluşturul
   await assert.rejects(api.saveItem(row,null),/arşivde yok/);
   assert.equal(indexedDB.tables.models.size,0);
 });
-test('Liste iki modelin KDV dahil tutarını doğru toplar ve miktar değişince yenilenir',async()=>{
+test('Liste iki modelin satış tutarını doğru toplar ve miktar değişince yenilenir',async()=>{
   const {api,action,$}=fixture();
   const a=await ingest(api,file('disli.stl')),b=await ingest(api,file('disli-seti.3mf'));
   $('arsiv').hidden=false;await api.refresh();
@@ -136,13 +136,13 @@ test('Liste iki modelin KDV dahil tutarını doğru toplar ve miktar değişince
   input.value='0';await $('priceRows').onchange({target:input});assert.equal(input.value,3);
   assert.equal($('listTotal').textContent,expected(3));
 });
-test('Hesaplayıcıdaki özel giderler ve KDV, adet değiştiğinde de satırda korunur',async()=>{
+test('Adet güncellenirken özel hazırlık bedeli korunur ve eski alanlar temizlenir',async()=>{
   const {api}=fixture(),{row}=await ingest(api,file('disli.stl'));
-  const item=await api.saveItem(row,null,1,{tax:8,setup:99.99});
+  const item=await api.saveItem(row,null,1,{tax:8,pack:50,setup:99.99});
   const qty=await api.saveItem(item,null,2);
   const q=api.quote(qty);
-  assert.equal(q.cfg.tax,8);assert.equal(q.cfg.setup,99.99);
-  assert.equal(q.calc.rows[6],9999);assert.equal(q.calc.tax,Math.round(q.calc.net*.08));
+  assert.equal(q.cfg.tax,undefined);assert.equal(q.cfg.pack,undefined);assert.equal(q.cfg.setup,99.99);
+  assert.equal(q.calc.rows[5],9999);assert.equal(q.calc.gross,q.calc.net);
 });
 
 // Her açılış ayrı bir JavaScript bağlamı kullanır. Yalnızca cihaz verileri paylaşılır.
@@ -307,4 +307,39 @@ test('Yönetici sadece yerel kopyayı kaldırdığında GitHub’daki ürün esk
   assert.equal(p.indexedDB.tables.files.size,0);
   assert.equal(p.$('archiveCount').textContent,1);assert.equal(p.$('listCount').textContent,0);
   assert.match(p.$('archiveGrid').innerHTML,/data-model="gh-/);
+});
+test('Yerel ad kartta, aramada ve listede kalır. Özgün dosya adı değişmez',async()=>{
+  const db=fixtureDB(),p=fixture(db,{showDialog(){},closeDialog(){}});
+  p.$('arsiv').hidden=false;
+  const {row}=await ingest(p.api,file('disli.stl'));await p.api.refresh();
+  assert.match(p.$('archiveGrid').innerHTML,/Ürün adı ver/);
+  assert.equal(row.cover,'print');
+  await p.action(row.id,'edit');
+  p.$('cardTitle').value='  Büyük   Dişli  ';
+  await p.$('saveCard').onclick();
+  assert.equal(db.tables.models.get(row.id).title,'Büyük Dişli');
+  assert.equal(db.tables.models.get(row.id).name,'disli.stl');
+  const again=fixture(db);again.$('arsiv').hidden=false;await again.api.refresh();
+  assert.match(again.$('archiveGrid').innerHTML,/Büyük Dişli/);
+  for(const key of ['büyük','disli','yok']){
+    again.$('archiveSearch').value=key;again.$('archiveSearch').oninput();
+    assert.equal(again.$('archiveGrid').innerHTML.includes('Büyük Dişli'),key!=='yok');
+  }
+  await again.action(row.id,'add');again.$('showPrices').onclick();
+  assert.match(again.$('priceRows').innerHTML,/Büyük Dişli/);
+});
+test('Eski yerel baskı görünümü yenilenir. Kullanıcının seçtiği fotoğraf değiştirilmez',async()=>{
+  const db=fixtureDB(),p=fixture(db);
+  const {row}=await ingest(p.api,file('disli.stl'));
+  const photo=(await ingest(p.api,file('disli-seti.3mf'))).row;
+  delete db.tables.models.get(row.id).cover;
+  db.tables.posters.set(row.id,'eski');
+  db.tables.models.get(photo.id).cover='photo';db.tables.posters.set(photo.id,'özel');
+  p.$('arsiv').hidden=false;
+  await p.api.refresh();
+  for(let i=0;i<100&&!db.tables.models.get(row.id).cover;i++)await new Promise(r=>setTimeout(r,30));
+  assert.equal(db.tables.models.get(row.id).cover,'print');
+  assert.notEqual(db.tables.posters.get(row.id),'eski');
+  assert.equal(db.tables.models.get(photo.id).cover,'photo');assert.equal(db.tables.posters.get(photo.id),'özel');
+  assert.equal(db.tables.files.size,2);
 });

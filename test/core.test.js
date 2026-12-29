@@ -2,30 +2,30 @@
 const test=require('node:test'), assert=require('node:assert/strict');
 const {calculate,parseSlicer,number,segment,estimate}=require('../core.js');
 const example={qty:1,grams:320,hours:18,minutes:0,price:800,watts:150,kwh:5,machine:12,failure:10,
-  work:20,wage:480,pack:40,setup:0,margin:30,tax:20,sale:'',density:1.24,speed:18};
+  work:20,wage:480,setup:0,margin:30,sale:'',density:1.24,speed:18};
 const price=patch=>calculate({...example,...patch});
 test('Spiral vazo · para birimi kuruş',()=>{
-  assert.deepEqual(price({}),{cost:73944,net:105635,tax:21127,gross:126762,unit:126762,
-    profit:31691,rows:[25600,1350,21600,5394,16000,4000,0],atSale:null});
-  assert.equal(price({}).net-71200,34435);
-  assert.equal(price({sale:600,tax:0}).atSale,-13944);
+  assert.deepEqual(price({}),{cost:69944,net:99921,gross:99921,unit:99921,
+    profit:29977,rows:[25600,1350,21600,5394,16000,0],atSale:null});
+  assert.equal(price({}).net-71200,28721);
+  assert.equal(price({sale:600}).atSale,-9944);
 });
 test('Adet ve hazırlık ücreti',()=>{
   const one=price({setup:80}),ten=price({qty:10,setup:80});
-  assert.equal(ten.rows[6],8000);assert.equal(ten.rows[0],256000);
-  assert.ok(one.unit>ten.unit);assert.equal(ten.net+ten.tax,ten.gross);
+  assert.equal(ten.rows[5],8000);assert.equal(ten.rows[0],256000);
+  assert.ok(one.unit>ten.unit);assert.equal(ten.net,ten.gross);
 });
-test('Yarım saat, firesiz ve vergisiz',()=>{
-  const p=price({hours:0,minutes:30,tax:0,margin:0,failure:0});
+test('Yarım saat, firesiz',()=>{
+  const p=price({hours:0,minutes:30,margin:0,failure:0});
   assert.equal(p.profit,0);assert.equal(p.rows[1],38);assert.equal(p.rows[2],600);assert.equal(p.cost,p.gross);
 });
 test('Sıfır, ondalık virgül ve nokta',()=>{
   for(const a of ['3,14','3.14'])assert.equal(number(a),3.14);
   for(const a of ['','-1','14 dk','1.500,23','Infinity','3e6'])assert.ok(Number.isNaN(number(a)));
-  assert.equal(price({price:0,watts:0,machine:0,work:0,pack:0}).gross,0);
+  assert.equal(price({price:0,watts:0,machine:0,work:0}).gross,0);
 });
 test('Geçersiz girişler fiyat oluşturmaz',()=>{
-  for(const [key,v] of [['failure',100],['grams',0],['qty',1.2],['qty',0],['minutes',60],['hours',-1],['margin',100],['wage',NaN],['price',Infinity],['sale',-4],['tax',101]])assert.equal(price({[key]:v}).error,key);
+  for(const [key,v] of [['failure',100],['grams',0],['qty',1.2],['qty',0],['minutes',60],['hours',-1],['margin',100],['wage',NaN],['price',Infinity],['sale',-4]])assert.equal(price({[key]:v}).error,key);
   assert.equal(price({hours:0,minutes:0}).error,'time');
 });
 const cases=[
@@ -75,7 +75,17 @@ test('Tutarlar her kombinasyonda tutarlı',()=>{
     for(const margin of [0,5,30,70])for(const failure of [0,10,22.5])for(const tax of [0,1,20]){
       const r=price({qty,margin,failure,tax,grams:101.5,minutes:59});
       assert.equal(r.rows.reduce((a,b)=>a+b,0),r.cost);
-      assert.equal(r.cost+r.profit,r.net);assert.equal(r.net+r.tax,r.gross);
+      assert.equal(r.cost+r.profit,r.net);assert.equal(r.net,r.gross);
     }
+  }
+});
+
+test('Eski ayarlardan gelen paket ve vergi alanları hiçbir yeni fiyata eklenmez',()=>{
+  for(const qty of [1,2,13])for(const sale of ['',450]){
+    const prior=price({qty,sale,tax:20,pack:200});
+    assert.deepEqual(prior,price({qty,sale}));
+    assert.equal(prior.rows.length,6);
+    assert.ok(!('tax' in prior));
+    if(sale)assert.equal(prior.atSale,sale*100*qty-prior.cost);
   }
 });

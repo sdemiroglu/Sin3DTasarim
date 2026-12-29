@@ -73,7 +73,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
   const compact=matchMedia('(max-width:640px)');
   showDialog(entry?'3D görüntüleyici':'3D modelden hesapla',
     '<div class="media-grid mesh-editor"><div>'+
-    '<div class="mesh-file">'+icon('file-box')+'<strong>'+esc(data.filename)+'</strong></div>'+
+    '<div class="mesh-file">'+icon('file-box')+'<strong>'+esc(data.title||data.filename)+'</strong></div>'+
     '<div class="mesh-stage"><canvas id="modelCanvas" width="820" height="580" tabindex="0" aria-label="Üç boyutlu modeli döndürmek için sürükleyin veya ok tuşlarını kullanın"></canvas>'+
     '<span class="mesh-badge">'+data.format+'</span>'+
     '<div class="mesh-tools">'+[['modelZoomOut','minus','Uzaklaştır'],['modelZoomIn','plus','Yaklaştır'],['modelReset','rotate-ccw','Görünümü sıfırla']].map(([id,ic,label])=>'<button id="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'</button>').join('')+'</div></div>'+
@@ -133,7 +133,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
     $('meshQuote').classList.toggle('problem',!!error);
     set('meshUsage',error||('≈ '+tr(result.weight)+' g · '+(result.time<60?result.time+' dk':duration(result.time))));
     set('meshAmount',error?'':money(calc.gross));
-    set('meshQty',error?'':cfg.qty+(choice===-1&&many?' set':' adet')+' · '+(cfg.tax?'KDV dâhil':'KDV %0'));
+    set('meshQty',error?'':cfg.qty+(choice===-1&&many?' set':' adet'));
     $('applyModel').disabled=!!error;
     if(listEntry?.parts)$('listModel').disabled=!!error;
   }
@@ -161,7 +161,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       const costs={...listEntry.item?.costs};
       if(!entry){
         const defaults=freshValues();
-        for(const k of [...expenseKeys,'margin','tax'])if(cfg[k]!==defaults[k])costs[k]=cfg[k];
+        for(const k of [...expenseKeys,'margin'])if(cfg[k]!==defaults[k])costs[k]=cfg[k];
       }
       await ModelArchive.saveItem(listEntry,options,cfg.qty,costs);
       if(!button.isConnected)return;
@@ -171,7 +171,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
   if(!entry)on('anotherModel',()=>{closeDialog();$('modelFile').click()});
   on('applyModel',()=>{
     update();if(!calc||calc.error||result.error)return;
-    const name=choice<0?data.filename.replace(/\.(?:stl|3mf)$/i,''):data.parts[choice].name||snames[choice];
+    const name=data.title||(choice<0?data.filename.replace(/\.(?:stl|3mf)$/i,''):data.parts[choice].name||snames[choice]);
     const label=data.format+' · '+mmText(result.dims)+' · %'+tr(params.fill)+' dolgu'+(many&&choice===-1?' · '+data.parts.length+' parça':'');
     const thumb=MeshView.poster(solids,bounds);
     const commit=()=>{
