@@ -2,7 +2,7 @@
 from pathlib import Path
 import json,re,base64,hashlib,zipfile,sys
 root=Path(__file__).resolve().parents[1]
-out=root.parent/'TaiSoft_3D_v161_release'
+out=root.parent/'TaiSoft_3D_v162_release'
 out.mkdir(exist_ok=True,parents=True)
 (root/'.nojekyll').touch()
 def b64file(path):return base64.b64encode((root/path).read_bytes()).decode('ascii')
@@ -68,9 +68,9 @@ html=html.replace('<script src="icons.js">',inlineJS+'<script src="icons.js">')
 def embedScript(m):return '<script>\n'+(root/m[1]).read_text(encoding='utf-8').replace('</script>','<\\/script>')+'\n</script>'
 html=re.sub(r'<script src="([a-z]+\.js)"></script>',embedScript,html)
 html=html.replace('</body>', '<!--\n'+'\n'.join(('LICENSE '+p.name+'\n'+p.read_text(encoding='utf-8')).replace('--','—') for p in sorted((root/'licenses').iterdir()))+'\n--></body>')
-dst=out/'TaiSoft_3D_Hesaplayici_v1.6.1.html'
+dst=out/'TaiSoft_3D_Hesaplayici_v1.6.2.html'
 dst.write_text(html,encoding='utf-8')
-zipname=out/'TaiSoft_3D_GitHub_v1.6.1.zip'
+zipname=out/'TaiSoft_3D_GitHub_v1.6.2.zip'
 with zipfile.ZipFile(zipname,'w',zipfile.ZIP_DEFLATED,compresslevel=8) as z:
  for p in sorted(root.rglob('*')):
   rel=p.relative_to(root)

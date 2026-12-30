@@ -77,7 +77,8 @@ async function loadModel(file,sample=false,entry=null,transfer=false){
 function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntry=entry,gallery=false){
   const canPick=!entry&&ModelArchive.publishing();
   const cfg=gallery?null:entry?ModelArchive.config(entry):method==='demo'&&!active?freshValues():getData();
-  const saved=entry?.item?.options||old?.options||{};
+  const saved=gallery?{choice:entry.displayPart>0&&entry.displayPart<=data.parts.length?entry.displayPart-1:-1}:
+    entry?.item?.options||old?.options||{};
   const isSTL=data.format==='STL',many=data.parts.length>1,bundle=data.bundle;
   let spread=true,page=0,drawn=-1;
   const perPage=4;

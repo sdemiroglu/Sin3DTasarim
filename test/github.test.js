@@ -241,3 +241,36 @@ test('ZIP tek ürün olarak paylaşılır, misafir özgün baytları alır, yön
   assert.equal((await guest.browse()).length,0);
   assert.ok(!s.paths().some(p=>p.includes(row.key)));
 });
+
+test('Ziyaretçi satış tutarını görür, maliyet ve müşteri verileri genel dizine yazılmaz',async()=>{
+  const s=fake(),gh=client(s.fetch),writer=await owner(gh);
+  const publicPrice={gross:54321,qty:2,kind:'set',part:0,updated:Date.now()};
+  const f=new Blob(['3mf']);
+  const [m]=await writer.upload({...model(gh,'set.3mf',f.size),publicPrice:{...publicPrice,
+    margin:40,customer:'Gizli',costs:{wage:200}}},f);
+  const guest=client(s.fetch),[seen]=await guest.browse();
+  assert.deepEqual(JSON.parse(JSON.stringify(seen.publicPrice)),publicPrice);
+  assert.equal(guest.publishPrices,undefined);
+  const updated={...publicPrice,gross:34870,kind:'part',part:2};
+  const split=s.calls.length;
+  await writer.publishPrices([{model:m,price:updated}]);
+  assert.equal(s.calls.slice(split).filter(c=>c.method==='PATCH').length,1);
+  assert.ok(!s.calls.slice(split).some(c=>c.method==='POST'&&c.url.endsWith('/git/blobs')));
+  const [fresh]=await guest.browse();assert.equal(fresh.publicPrice.gross,34870);
+  await assert.rejects(writer.publishPrices([{model:m,price:publicPrice}]),/değişti/);
+  await assert.rejects(writer.publishPrices([{model:fresh,price:{...updated,qty:0}}]),/geçersiz/);
+  await writer.editModel(fresh,'Yeni ürün adı');
+  const [renamed]=await guest.browse();
+  assert.equal(renamed.publicPrice.gross,34870);
+  await writer.removeModel(renamed);assert.equal((await guest.browse()).length,0);
+});
+test('Eski modellerin fiyatı tek güncellemede yayınlanır, bozuk fiyat galeriye engel olmaz',async()=>{
+  const s=fake(),gh=client(s.fetch),writer=await owner(gh),f=new Blob(['ABC']);
+  await writer.upload(model(gh,'Eski.stl',3),f);
+  const records=await writer.upload({...model(gh,'Diğer.stl',3),publicPrice:{gross:-100}},f);
+  assert.ok(records.every(m=>m.publicPrice===null));
+  const split=s.calls.length;
+  await writer.publishPrices(records.map((model,i)=>({model,price:{gross:10000+i,qty:1,kind:'unit',part:0,updated:Date.now()}})));
+  assert.equal(s.calls.slice(split).filter(c=>c.method==='PATCH').length,1);
+  assert.equal((await client(s.fetch).browse()).filter(m=>m.publicPrice).length,2);
+});

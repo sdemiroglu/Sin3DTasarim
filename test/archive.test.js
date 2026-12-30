@@ -375,7 +375,7 @@ test('ZIP · bozuk model bulunan sete fiyat, görsel veya eksik kayıt eklenmez'
   assert.equal(models.size+files.size+posters.size,0);
 });
 
-test('Ziyaretçi yalnızca genel modelleri inceler. Dosya seçme, sürükleme ve fiyat işlemleri kapalıdır',async()=>{
+test('Ziyaretçi genel modelleri ve fiyatları inceler. Dosya seçme, sürükleme ve fiyat düzenleme kapalıdır',async()=>{
   const db=fixtureDB(),local=fixture(db);
   const {row}=await ingest(local.api,file('disli.stl'));
   await local.api.saveItem(row,null);
@@ -388,10 +388,11 @@ test('Ziyaretçi yalnızca genel modelleri inceler. Dosya seçme, sürükleme ve
   assert.equal(api.publishing(),false);
   assert.equal($('githubConnect').disabled,false);
   assert.equal($('galleryStatus').hidden,false);
-  for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveHelp','archiveSwitch','archiveMeta','archivePrices'])assert.equal($(id).hidden,true,id);
+  for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveHelp','publishPriceBar','privateTotal','archiveMeta','archivePrices'])assert.equal($(id).hidden,true,id);
   for(const id of ['archiveAdd','archiveDrop','archiveInput','modelFile'])assert.equal($(id).disabled,true,id);
   assert.equal($('archiveCount').textContent,1);
-  assert.equal($('listCount').textContent,0);
+  assert.equal($('listCount').textContent,1);
+  assert.equal($('archiveSwitch').hidden,false);
   assert.equal($('selectFile').accept,'image/*');
   const html=$('archiveGrid').innerHTML;
   assert.match(html,/Genel set/);assert.match(html,/3 parça/);
@@ -408,7 +409,10 @@ test('Ziyaretçi yalnızca genel modelleri inceler. Dosya seçme, sürükleme ve
   await assert.rejects(api.saveItem(row,null),/yayıncı girişi/);
   await guest.action(row.id,'delete');await guest.action(row.id,'unlist');
   $('showPrices').onclick();
-  assert.equal($('archivePrices').hidden,true);
+  assert.equal($('archivePrices').hidden,false);
+  assert.match($('priceRows').innerHTML,/Genel set/);
+  assert.match($('priceRows').innerHTML,/Fiyat henüz yayınlanmadı/);
+  assert.doesNotMatch($('priceRows').innerHTML,/disli.stl|data-qty-input|Listeden çıkar|Hesaba aktar/);
   assert.equal(db.tables.models.size,1);assert.ok(db.tables.models.get(row.id).item);
 });
 
@@ -430,7 +434,7 @@ test('Yükleme araçları girişle açılır. Çıkışta liste gizlenir ve tekr
   $('showPrices').onclick();
   assert.equal($('archivePrices').hidden,false);
   await $('githubConnect').onclick();
-  for(const id of ['archiveAdd','archiveDrop','archivePrices','archiveSwitch'])assert.equal($(id).hidden,true,id);
+  for(const id of ['archiveAdd','archiveDrop','archivePrices','privateTotal'])assert.equal($(id).hidden,true,id);
   assert.equal($('archiveCount').textContent,0);
   assert.equal($('archiveGrid').innerHTML.includes('disli.stl'),false);
   await a.login();
@@ -452,4 +456,28 @@ test('Yazma yetkisi doğrulanamayan kullanıcı ve yetkisi kaldırılan kayıtl�
   assert.equal(next.$('archiveDrop').hidden,true);
   assert.equal(next.$('galleryStatus').hidden,false);
   assert.equal(d.db.tables.sessions.size,0);
+});
+
+test('Genel liste aramayı ve türü korur, satış fiyatı yayıncıya aittir ve tablo salt okunurdur',async()=>{
+  const data=[{key:'c'.repeat(32),name:'Teker.zip',title:'Dişli Çark',created:12345,size:222,poster:true,
+    publicPrice:{gross:25051,qty:2,updated:Date.now(),kind:'part',part:3},
+    bundle:{files:3,count:4,formats:['STL','3MF'],extras:0}},
+    {key:'d'.repeat(32),name:'Mil.stl',title:'Mil',size:20,created:12346,poster:false}];
+  const page=fixture(fixtureDB(),{TaiGitHub:{saved:{restore:async()=>null},browse:async()=>data,picture:()=>'/p.png'},
+    freshValues(){throw Error('Ziyaretçinin maliyetleri kullanılmamalı')}});
+  const {$}=page;
+  $('arsiv').hidden=false;await $('galleryRefresh').onclick();
+  $('archiveSearch').value='DISLI';$('archiveSearch').oninput();
+  assert.match($('archiveGrid').innerHTML,/Dişli Çark/);
+  $('showPrices').onclick();
+  assert.equal($('archiveFilters').hidden,false);assert.equal($('privateTotal').hidden,true);
+  const list=$('priceRows').innerHTML;
+  assert.match(list,/25051 kuruş/);assert.match(list,/12526 kuruş/);
+  assert.match(list,/Parça 3 · 2 adet/);assert.match(list,/3D incele/);
+  assert.doesNotMatch(list,/Mil|<input|data-archive="(?!open")|Ayarla|indir|Hesaba aktar/);
+  $('archiveSearch').value='';$('archiveType').value='3MF';$('archiveType').onchange();
+  assert.doesNotMatch($('priceRows').innerHTML,/Mil/);
+  $('showModels').onclick();assert.doesNotMatch($('archiveGrid').innerHTML,/Mil/);
+  $('archiveType').value='';$('showPrices').onclick();assert.match($('priceRows').innerHTML,/Mil/);
+  await page.action('gh-'+data[0].key,'add');assert.equal($('publishPrices').disabled,true);
 });

@@ -134,6 +134,19 @@ const ModelArchive=(()=>{
     const error=result.error||(calc?.error==='price'?'Filament fiyatı girin.':calc?.error?'Baskı ayarlarını kontrol edin.':'');
     return {cfg,params,result,calc,error,choice,many:row.parts.length>1};
   }
+  // Ziyaretçi fiyatı yalnız yayıncının hesapladığı sonuçtan oluşturulur.
+  function salePrice(row){
+    const q=quote(row);
+    if(q.error||!Number.isSafeInteger(q.calc?.gross))return null;
+    const kind=q.choice>=0?'part':q.many?'set':'unit';
+    return {gross:q.calc.gross,qty:q.cfg.qty,kind,part:q.choice+1,updated:Date.now()};
+  }
+  function samePrice(a,b){
+    return !!a&&!!b&&a.gross===b.gross&&a.qty===b.qty&&a.kind===b.kind&&a.part===b.part;
+  }
+  function priceScope(p){
+    return (p.kind==='part'?'Parça '+p.part+' · ':'')+p.qty+(p.kind==='set'?' set':' adet');
+  }
   async function ingest(file,signal,existing=null){
     if(restoring)await restoring;
     if(!publisher)throw Error(signedOut);
@@ -251,6 +264,22 @@ const ModelArchive=(()=>{
       (adminDelete?action('delete-cloud','trash-2',row.remoteOnly?'GitHub’dan sil':'Cihazdan ve GitHub’dan sil','danger',busy||queued||sending):'')+
       '</div></article>';
   }
+  function publicPriceRow(row){
+    const p=row.cloud.publicPrice;
+    const info=[row.format,row.bundle?row.bundle.count+' parça':'',p?priceScope(p):''].filter(Boolean).join(' · ');
+    return '<article class="card archive-row public-price-row" data-model="'+row.id+'">'+preview(row,true)+
+      '<div class="archive-name"><h2>'+esc(productName(row))+'</h2><p>'+esc(info)+'</p></div>'+
+      '<div class="archive-money">'+(p?'<strong>'+money(p.gross)+'</strong><p>'+
+        (p.qty>1?money(Math.round(p.gross/p.qty))+' / '+(p.kind==='set'?'set':'adet')+' · ':'')+dateText(p.updated)+'</p>':
+        '<span class="price-missing">Fiyat henüz yayınlanmadı</span>')+'</div>'+
+      action('open','rotate-3d','3D incele','border')+'</article>';
+  }
+  const searchKey=v=>String(v??'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  function filterRows(input){
+    const f=$('archiveType').value,term=searchKey($('archiveSearch').value.trim());
+    return input.filter(r=>(!f||r.format===f||r.bundle?.formats.includes(f))&&
+      (!term||[r.title,r.name].some(v=>searchKey(v).includes(term))||r.parts?.some(p=>searchKey(p.name).includes(term))));
+  }
   function priceRow(row,q){
     return '<article class="card archive-row" data-model="'+row.id+'">'+preview(row,true)+
       '<div class="archive-name">'+productHeading(row)+'<p>'+detail(row,q)+'</p><p>'+
@@ -262,15 +291,27 @@ const ModelArchive=(()=>{
   }
   function render(){
     if($('arsiv').hidden)return;
-    if(!publisher)showList=false;
-    const listed=publisher?rows.filter(r=>r.item):[];
+    const listed=publisher?rows.filter(r=>r.item):rows.filter(r=>r.remoteOnly&&r.cloud);
+    const filtered=filterRows(publisher?rows:listed);
+    $('privateTotal').hidden=!publisher;
+    $('publishPriceBar').hidden=!publisher||!catalog.length;
+    $('guestPriceBar').hidden=!!publisher;
     $('showPrices').setAttribute('aria-pressed',String(showList));
     $('showModels').setAttribute('aria-pressed',String(!showList));
-    $('archivePrices').hidden=!showList;$('archiveModels').hidden=showList;$('archiveFilters').hidden=showList;
+    $('archivePrices').hidden=!showList;$('archiveModels').hidden=showList;$('archiveFilters').hidden=!!publisher&&showList;
     set('listCount',listed.length);set('archiveCount',rows.length);
     const grid=$('archiveGrid'),list=$('priceRows');
-    if(showList){
+    if(!publisher&&lastRead)set('galleryCount',filtered.length+' sonuç');
+    if(showList&&!publisher){
       grid.replaceChildren();
+      const count=filtered.filter(r=>r.cloud.publicPrice).length;
+      set('guestPriceInfo',filtered.length?count+' / '+filtered.length+' modelin fiyatı yayınlandı.':'');
+      list.innerHTML=filtered.map(publicPriceRow).join('')||
+        '<div class="card empty"><h2>'+(listed.length?'Eşleşen model yok':lastRead?'Henüz yayınlanan model yok':listRequest?'Modeller yükleniyor…':'Liste alınamadı. Yenile ile tekrar deneyin.')+'</h2></div>';
+    }else if(showList){
+      grid.replaceChildren();
+      const published=catalog.filter(m=>m.publicPrice).length;
+      set('publishPriceInfo',published+' / '+catalog.length+' modelin fiyatı yayında. Eksik fiyatları ve listenizdeki değişiklikleri kontrol edip paylaşın.');
       let total=0,problems=0;
       list.innerHTML=listed.map(row=>{
         const q=quote(row);
@@ -281,11 +322,6 @@ const ModelArchive=(()=>{
       set('listTotal',listed.length&&!problems?money(total):'—');
     }else{
       list.replaceChildren();
-      const f=$('archiveType').value,term=$('archiveSearch').value.trim().toLocaleLowerCase('tr');
-      const filtered=rows.filter(r=>(!f||r.format===f||r.bundle?.formats.includes(f))&&
-        (!term||[r.title||'',r.name].some(v=>v.toLocaleLowerCase('tr').includes(term))||
-          r.parts?.some(p=>p.name?.toLocaleLowerCase('tr').includes(term))));
-      if(!publisher&&lastRead)set('galleryCount',filtered.length+' model');
       set('archiveUsage',filtered.length+' model · '+bytes(filtered.reduce((n,r)=>n+r.size,0)));
       set('archiveBasis','Tahmini satış fiyatı · STL birimi varsayılan olarak mm');
       const visible=filtered.slice(0,limit);
@@ -350,7 +386,7 @@ const ModelArchive=(()=>{
     render();syncStatus();
   }
   function switchView(list){
-    showList=!!publisher&&list;render();
+    showList=list;render();
   }
   async function saveItem(row,options,qty=1,costs=row.item?.costs||{}){
     if(!publisher)throw Error('Fiyat listesi için yayıncı girişi yapın.');
@@ -583,13 +619,16 @@ const ModelArchive=(()=>{
   function syncStatus(){
     if(!github)return;
     const connected=!!publisher,candidates=publishable().length;
-    for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveMeta','archiveHelp','archiveSwitch'])
+    for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveMeta','archiveHelp'])
       $(id).hidden=!connected;
     for(const id of ['archiveAdd','archiveDrop','archiveInput'])$(id).disabled=!connected||importing;
+    $('archiveSwitch').hidden=false;
     $('galleryStatus').hidden=connected;
+    $('publishPrices').disabled=!connected||sending||importing||!!listRequest||!catalog.length;
+    if(!connected){$('publishPriceBar').hidden=true;$('privateTotal').hidden=true}
     $('modelFile').disabled=!connected;
     $('selectFile').accept=connected?'image/*,.stl,.3mf,.zip':'image/*';
-    set('archiveIntro',connected?'Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.':'Yayınlanan modelleri 3D olarak inceleyin.');
+    set('archiveIntro',connected?'Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.':'Yayınlanan modelleri 3D olarak inceleyin ve satış fiyatlarını karşılaştırın.');
     if(!connected&&!lastRead)set('galleryCount',restoring||listRequest?'Modeller yükleniyor…':'Modeller');
     if(typeof syncModelUpload==='function')syncModelUpload(connected);
     set('githubBadge',restoring?'Oturum kontrol ediliyor…':publisher?.admin?'Yönetici':connected?'Yayıncı etkin':'Herkese açık');
@@ -601,7 +640,7 @@ const ModelArchive=(()=>{
     $('githubPublishAll').disabled=sending;
     $('githubConnect').innerHTML=icon('lock-keyhole')+(connected?'Yayıncı çıkışı':'Yayıncı girişi');
     $('publisherNotice').hidden=!connected;
-    set('githubNote',connected?sessionNote+'Yeni modeller herkese açık yayınlanır. Ek dosya içeren ZIP’ler için paylaşım onayı gerekir. Aktarım bitene kadar sekmeyi açık tutun.':'');
+    set('githubNote',connected?sessionNote+'Yeni modeller hesaplanan satış fiyatıyla yayınlanır. Ek dosya içeren ZIP’ler için paylaşım onayı gerekir. Aktarım bitene kadar sekmeyi açık tutun.':'');
   }
   async function syncList(force=false){
     if(restoring)await restoring;
@@ -654,6 +693,7 @@ const ModelArchive=(()=>{
     if($('modal').open&&(!$('arsiv').hidden||$('modelCanvas')||$('stopMesh')))closeDialog();
     $('archiveInput').value=$('modelFile').value='';
     $('archiveSearch').value=$('archiveType').value='';limit=12;showList=false;
+    set('publishPriceInfo','');
     $('archiveProgress').hidden=true;alertText();
     $('archiveGrid').replaceChildren();$('priceRows').replaceChildren();$('archivePrices').hidden=true;
     set('listCount',0);set('listTotal','');set('listInfo','');
@@ -674,7 +714,7 @@ const ModelArchive=(()=>{
     const ctl=new AbortController();
     showDialog('GitHub yayıncı girişi',
       '<p><b>'+github.repo+'</b> · '+github.branch+'</p>'+
-      '<p class="note">Oturum açıkken yüklediğiniz modeller, adları ve önizlemeleri herkese açık olur. Yalnızca model içeren ZIP’ler otomatik yayınlanır. ZIP’i paylaşınca içindeki tüm dosyalar indirilebilir.</p>'+
+      '<p class="note">Oturum açıkken yüklediğiniz modeller, adları, önizlemeleri ve hesaplanabilen satış fiyatları herkese açık olur. Yalnızca model içeren ZIP’ler otomatik yayınlanır. ZIP’i paylaşınca içindeki tüm dosyalar indirilebilir.</p>'+
       '<p class="hint">Yalnızca bu depoya erişen, Contents için Read and write izni olan kısa süreli bir fine-grained token kullanın. '+
       '<a class="github-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub’da anahtar oluştur</a></p>'+
       '<label class="field inputs">GitHub erişim anahtarı<input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>'+
@@ -698,7 +738,7 @@ const ModelArchive=(()=>{
         savedId=id;
         sessionNote=id?'':'Tarayıcı oturumu saklayamadı. Yenileme sonrası tekrar giriş gerekir. ';
         listRequest?.abort();listRequest=null;
-        session=ctl;publisher=actor;catalog=latest;lastRead=Date.now();
+        session=ctl;publisher=actor;catalog=latest;lastRead=Date.now();showList=false;
         closeDialog();alertText();syncError();syncStatus();await refresh();
       }catch(e){
         if(ctl.signal.aborted)return;
@@ -707,11 +747,75 @@ const ModelArchive=(()=>{
     });
     $('githubToken').focus();
   }
+  // Eski modellerin eksik fiyatları yayıncının cihazında, tek tek hesaplanır.
+  // Başka cihazda yayınlanmış bir tutar yalnızca yerel listede seçilmişse güncellenir.
+  async function preparePrices(){
+    const actor=publisher;
+    if(!actor||!actor.publishPrices||importing||sending||listRequest||!catalog.length)return;
+    const candidates=rows.filter(r=>r.cloud&&(r.item||!r.cloud.publicPrice));
+    const ctl=new AbortController(),changes=[],errors=[];
+    const active=()=>actor===publisher&&!ctl.signal.aborted;
+    showDialog('Ziyaretçi fiyatları','<div class="mesh-load"><div class="mesh-spin"></div>'+
+      '<p id="priceStep" role="status">Satış fiyatları karşılaştırılıyor…</p></div>'+
+      '<div class="buttons"><button class="btn border" id="priceCancel">Vazgeç</button></div>',false,()=>ctl.abort());
+    on('priceCancel',closeDialog);
+    for(const [index,row] of candidates.entries()){
+      if(!active())return;
+      const label=row.title||row.name;
+      set('priceStep',(index+1)+' / '+candidates.length+' · '+label);
+      try{
+        let input=row;
+        if(!row.parts){
+          const file=await github.download(row.cloud,ctl.signal);
+          if(!active())return;
+          const data=await modelWorker(file,row.format,ctl.signal);
+          input={...row,parts:summary(data)};
+        }
+        const price=salePrice(input);
+        if(!price){errors.push(label);continue}
+        if(!samePrice(price,row.cloud.publicPrice))changes.push({model:row.cloud,price});
+      }catch{if(!active())return;errors.push(label)}
+    }
+    if(!active())return;
+    const note=errors.length?'<p class="note">Fiyatı hesaplanamayan modellerin mevcut bilgileri korunacak. '+
+      errors.map(esc).join(', ')+'</p>':'';
+    const preview=changes.map(({model,price},i)=>
+      '<label class="sale-review"><input type="checkbox" id="shareSale'+i+'" checked>'+
+      '<span>'+esc(model.title||model.name)+'<small>'+esc(priceScope(price))+'</small></span>'+
+      '<b>'+(model.publicPrice?'<del>'+money(model.publicPrice.gross)+'</del>':'')+money(price.gross)+'</b></label>').join('');
+    showDialog('Ziyaretçi fiyatları', (changes.length?
+      '<p>Seçili satış fiyatları ürünün miktarı ve güncelleme tarihiyle herkese açık olur. Maliyetler ve kâr oranları cihazınızda kalır.</p>'+
+      '<div class="sale-review-list">'+preview+'</div>':errors.length?'':'<p>Yayınlanacak yeni bir fiyat bulunmuyor.</p>')+
+      note+'<div class="buttons"><button class="btn border" id="priceBack">'+(changes.length?'Vazgeç':'Kapat')+'</button>'+
+      (changes.length?'<button class="btn primary" id="priceConfirm">Seçilenleri yayınla</button>':'')+'</div>');
+    on('priceBack',closeDialog);
+    if(!changes.length)return;
+    on('priceConfirm',async()=>{
+      checkSession();
+      if(!publisher||actor!==publisher||sending||!$('modal').open)return;
+      const selected=changes.filter((_,i)=>$('shareSale'+i).checked);
+      if(!selected.length){notify('En az bir model seçin.');return}
+      closeDialog();sending=true;listRequest?.abort();listRequest=null;
+      progress='Satış fiyatları yayınlanıyor…';syncError();syncStatus();
+      try{
+        const next=await actor.publishPrices(selected);
+        if(actor!==publisher)return;
+        catalog=next;lastRead=Date.now();notify(selected.length+' modelin satış fiyatı yayınlandı.');
+      }catch(e){
+        if(actor!==publisher)return;
+        if(e.status===401){await disconnect('expired');return}
+        syncError(e.message+' Fiyatlar doğrulanamadı. Yenile ile kontrol edin.');
+      }finally{
+        sending=false;progress='';syncStatus();await refresh();
+        if(jobs.size&&publisher)sendQueue();
+      }
+    });
+  }
   function publishSelection(selected){
     if(!publisher||!selected.length)return;
     const current=publisher;
     const names=selected.map(r=>'<li>'+esc((r.title?r.title+' · ':'')+r.name)+' · '+bytes(r.size)+'</li>').join('');
-    showDialog('GitHub’da yayınla','<p>'+selected.length+' model ve önizlemeleri <b>'+github.repo+
+    showDialog('GitHub’da yayınla','<p>'+selected.length+' model, önizlemeleri ve hesaplanabilen satış fiyatları <b>'+github.repo+
       '</b> deposuna eklenecek. Herkes dosyaları görebilir ve indirebilir.</p><ul class="github-selection">'+names+
       '</ul>'+(selected.some(r=>r.bundle)?'<p class="note">ZIP dosyasının tamamı, model dışındaki ekler de dahil olmak üzere herkese açılır. İçeriği kontrol edin.</p>':'')+
       '<p class="note">Özel dosyaları paylaşmayın. GitHub arşivinden silinen dosyalar Git geçmişinde kalabilir.</p>'+
@@ -746,7 +850,7 @@ const ModelArchive=(()=>{
         }
         const poster=row.hasPoster?await read('posters',id):null;
         if(current!==publisher)return;
-        const next=await current.upload({key:row.cloudKey,name:row.name,title:row.title,cover:row.cover,bundle:row.bundle,size:row.size,created:row.created},file,poster,(n,count,step)=>{
+        const next=await current.upload({key:row.cloudKey,name:row.name,title:row.title,cover:row.cover,bundle:row.bundle,publicPrice:salePrice(row),size:row.size,created:row.created},file,poster,(n,count,step)=>{
           if(current!==publisher)return;
           progress=row.name+' · '+(step==='dizin'?'Dizin kaydediliyor…':n+' / '+count+' parça')+' · Sırada '+(jobs.size-1);
           syncStatus();
@@ -789,7 +893,10 @@ const ModelArchive=(()=>{
         if(quote(stored).error){modelDialog(data,null,stored);return}
         await saveItem(stored,null);
         if(!ctl.signal.aborted){closeDialog();notify('3D Fiyat Listesi’ne eklendi.')}
-      }else await loadModel(file,false,row);
+      }else{
+        const part=!actor&&showList?row.cloud.publicPrice?.part:0;
+        await loadModel(file,false,part?{...row,displayPart:part}:row);
+      }
     }catch(e){
       if(!ctl.signal.aborted){closeDialog();syncError(e.message)}
     }finally{b.disabled=false}
@@ -825,6 +932,7 @@ const ModelArchive=(()=>{
       on('githubRefresh',()=>syncList(true));
       on('galleryRefresh',()=>syncList(true));
       on('githubPublishAll',()=>publishSelection(publishable()));
+      on('publishPrices',preparePrices);
       window.addEventListener('online',()=>{if(!$('arsiv').hidden)syncList(true)});
     }
   }

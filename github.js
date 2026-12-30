@@ -16,6 +16,17 @@ const TaiGitHub=(()=>{
     for(let i=0;i<bytes.length;i+=24576)s.push(btoa(String.fromCharCode(...bytes.subarray(i,i+24576))));
     return s.join('');
   }
+  // Fiyat dizininde yalnızca satış tutarı (kuruş), kapsam, miktar ve tarih yer alır.
+  function publicPrice(value){
+    if(!value)return null;
+    const {gross,qty,kind,part,updated}=value;
+    if(!Number.isSafeInteger(gross)||gross<0||gross>99999999999999||
+      !Number.isInteger(qty)||qty<1||qty>9999||
+      !['unit','set','part'].includes(kind)||
+      !(kind==='part'?Number.isInteger(part)&&part>=1&&part<=1500:part===0)||
+      !Number.isSafeInteger(updated)||updated<=0||updated>=8.64e15)return null;
+    return {gross,qty,kind,part,updated};
+  }
   function parse(doc){
     check(doc?.version===1&&Array.isArray(doc.models));
     const keys=new Set();
@@ -39,7 +50,7 @@ const TaiGitHub=(()=>{
         bundle={files:meta.files,count:meta.count,formats:meta.formats,extras:meta.extras};
       }
       return {key:row.key,name:row.name,size:row.size,created:row.created,hashes:row.hashes,poster:row.poster,
-        title:title.trim(),cover,edition,bundle};
+        title:title.trim(),cover,edition,bundle,publicPrice:publicPrice(row.publicPrice)};
     });
   }
   function path(row,i){
@@ -167,7 +178,7 @@ const TaiGitHub=(()=>{
     }
     async function upload(record,file,poster,progress=()=>{}){
       const row={key:record.key,name:record.name,size:file.size,created:record.created,poster:!!poster,hashes:[],
-        title:record.title||'',cover:poster?(record.cover||''):'',edition:'',bundle:record.bundle||null};
+        title:record.title||'',cover:poster?(record.cover||''):'',edition:'',bundle:record.bundle||null,publicPrice:publicPrice(record.publicPrice)};
       check(modelId(row.key)&&row.size>0&&row.size===record.size&&/\.(stl|3mf|zip)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name)&&row.name.length<=512);
       const files=[],count=Math.ceil(file.size/chunkSize);
       for(let i=0;i<count;i++){
@@ -209,6 +220,23 @@ const TaiGitHub=(()=>{
         return {next:models.map(m=>m.key===wanted.key?updated:m),entries};
       });
     }
+    async function publishPrices(changes){
+      check(Array.isArray(changes)&&changes.length,'Yayınlanacak fiyat yok.');
+      const pending=new Map();
+      for(const change of changes){
+        const model=parse({version:1,models:[change.model]})[0],price=publicPrice(change.price);
+        check(price&&!pending.has(model.key),'Satış fiyatı geçersiz.');
+        pending.set(model.key,{model,price});
+      }
+      return changeArchive('Satış fiyatlarını yayınla',models=>{
+        const current=new Map(models.map(m=>[m.key,m]));
+        for(const [key,entry] of pending){
+          check(JSON.stringify(current.get(key))===JSON.stringify(entry.model),
+            'Bir model veya fiyat başka bir oturumda değişti. Arşivi yenileyip tekrar deneyin.');
+        }
+        return {next:models.map(m=>pending.has(m.key)?{...m,publicPrice:pending.get(m.key).price}:m),entries:[]};
+      });
+    }
     async function removeModel(selected){
       const wanted=parse({version:1,models:[selected]})[0];
       return changeArchive('Modeli arşivden sil',async models=>{
@@ -247,7 +275,7 @@ const TaiGitHub=(()=>{
         }
       }
     }
-    return {upload,editModel,removeModel,get admin(){return admin},
+    return {upload,editModel,removeModel,publishPrices,get admin(){return admin},
       latest:async()=>{const s=await state();return snapshot(s.models,s.head||branch)}};
   }
   // localStorage yalnızca sekmelerin çıkışı hemen algılaması için rastgele bir
@@ -318,6 +346,7 @@ const TaiGitHub=(()=>{
       return {id,actor:{
         get admin(){return actor?.admin===true},
         latest:async()=>(await verified()).latest(),
+        publishPrices:async changes=>(await verified()).publishPrices(changes),
         editModel:async(...args)=>(await verified()).editModel(...args),
         removeModel:async row=>(await verified()).removeModel(row),
         upload:async(...args)=>(await verified()).upload(...args)
