@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
-  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.6.2</title>
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.6.3</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -130,7 +130,7 @@
  </section>
  <section id="arsiv" hidden>
   <div class="page-title archive-heading">
-   <div><h1>STL/3MF Arşivi</h1><p id="archiveIntro">Yayınlanan modelleri 3D olarak inceleyin ve satış fiyatlarını karşılaştırın.</p></div>
+   <div><h1>STL/3MF Arşivi</h1><p id="archiveIntro">Modelleri 3D olarak inceleyin ve seçtiklerinizi fiyat listenize ekleyin.</p></div>
    <div class="archive-account">
     <button class="btn primary new" id="archiveAdd" hidden disabled><i data-ico="upload"></i>Model yükle</button>
     <button class="btn border new" id="githubConnect" disabled><i data-ico="lock-keyhole"></i>Yayıncı girişi</button>
@@ -187,7 +187,15 @@
     <button class="btn border small" id="publishPrices"><i data-ico="upload"></i>Fiyatları yayınla</button>
    </div>
    <div id="guestPriceBar" class="guest-price-heading" hidden>
-    <h2>Satış fiyatları</h2><p id="guestPriceInfo" role="status"></p>
+    <div class="guest-tabs" role="group" aria-label="Fiyat listesi görünümü">
+     <button id="guestAll" aria-pressed="true">Tüm fiyatlar <span id="guestAllCount">0</span></button>
+     <button id="guestMine" aria-pressed="false">Listem <span id="guestMineCount">0</span></button>
+    </div>
+    <p id="guestPriceInfo" role="status"></p>
+   </div>
+   <div class="archive-total card" id="guestSummary" hidden>
+    <div><h2 id="guestTotalLabel">Toplam</h2><p id="guestTotalInfo"></p></div>
+    <strong id="guestTotal" aria-live="polite">—</strong>
    </div>
    <div id="priceRows"></div>
   </div>
@@ -226,7 +234,7 @@
   </div>
  </section>
 </main>
-<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.6.2</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.6.3</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
 <input hidden id="importRates" type="file" accept=".json,application/json">
 <dialog id="modal" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>

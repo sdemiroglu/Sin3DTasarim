@@ -244,10 +244,90 @@ const ModelArchive=(()=>{
     return '<div class="archive-formats">'+types.map(f=>'<span class="badge-'+esc(f)+'">'+esc(f)+'</span>').join('')+
       action('open','arrow-right',ready?'İncele':'Tekrar dene','inspect',busy)+'</div>';
   }
+  // Yalnızca yayınlanmış modellerin kimlikleri bu siteye ait ziyaretçi listesinde saklanır.
+  // İsim, kapsam ve tutar her zaman son alınan ortak katalogdan okunur.
+  let guestKeys=new Set(),guestOnly=false,temporaryList=false;
+  const guestStorageKey=()=>dbName()+':guest-picks';
+  function readGuestList(){
+    if(temporaryList)return;
+    try{
+      const data=JSON.parse(localStorage.getItem(guestStorageKey())||'[]');
+      guestKeys=new Set(Array.isArray(data)?data.filter(k=>typeof k==='string'&&/^[a-f0-9]{32}$/.test(k)):[]);
+    }catch{ /* Depolama kapalıysa mevcut sekmedeki seçimi koru. */ }
+  }
+  function publicRow(key){
+    return publisher?null:rows.find(r=>r.remoteOnly&&r.cloud?.key===key);
+  }
+  function changeGuestList(key,add){
+    if(!publicRow(key))return;
+    readGuestList();
+    if(add)guestKeys.add(key);else guestKeys.delete(key);
+    try{
+      if(guestKeys.size)localStorage.setItem(guestStorageKey(),JSON.stringify([...guestKeys]));
+      else localStorage.removeItem(guestStorageKey());
+      temporaryList=false;
+    }catch{temporaryList=true}
+    render();
+    notify((add?'Fiyat listenize eklendi.':'Fiyat listenizden çıkarıldı.')+
+      (temporaryList?' Tarayıcı kayda izin vermedi. Değişiklik yalnızca bu sekmede geçerli.':''));
+  }
+  function guestButton(row,personal=false){
+    if(personal)return action('guest-remove','x','Listemden çıkar','border');
+    return guestKeys.has(row.cloudKey)?action('guest-view','check','Listemde · Gör','border'):
+      action('guest-add','plus','Fiyat listeme ekle','primary');
+  }
+  function openGuestList(){
+    if(publisher)return;
+    switchView(true,true);
+    $('showPrices').scrollIntoView?.({block:'nearest'});
+    $('showPrices').focus?.({preventScroll:true});
+  }
+  function paintGuestPicker(){
+    const button=$('guestPick'),key=button?.dataset?.key;
+    if(!key)return;
+    const row=publicRow(key),p=row?.cloud?.publicPrice,picked=guestKeys.has(key);
+    button.disabled=!row;
+    button.innerHTML=icon(picked?'check':'plus')+(picked?'Listemde · Gör':'Fiyat listeme ekle');
+    set('guestOffer',!row?'Model artık yayında değil.':p?'Yayınlanan fiyat · '+priceScope(p)+' · '+money(p.gross):'Fiyat henüz yayınlanmadı');
+  }
+  function bindGuestPicker(entry){
+    const key=entry.cloudKey;
+    $('guestPick').dataset.key=key;
+    paintGuestPicker();
+    on('guestPick',()=>{
+      if(!publicRow(key))return;
+      if(guestKeys.has(key)){closeDialog();openGuestList();return}
+      changeGuestList(key,true);
+    });
+  }
+  function renderGuestList(list,listed,filtered,selected){
+    const visible=guestOnly?selected:filtered;
+    $('guestAll').setAttribute('aria-pressed',String(!guestOnly));
+    $('guestMine').setAttribute('aria-pressed',String(guestOnly));
+    set('guestMineCount',selected.length);set('guestAllCount',listed.length);
+    $('guestSummary').hidden=!guestOnly||!selected.length;
+    const priced=visible.filter(r=>r.cloud.publicPrice),pending=visible.length-priced.length;
+    if(guestOnly){
+      const total=priced.reduce((sum,r)=>sum+r.cloud.publicPrice.gross,0);
+      set('guestTotalLabel',pending?'Ara toplam':'Toplam');
+      set('guestTotal',priced.length&&Number.isSafeInteger(total)?money(total):'—');
+      set('guestTotalInfo',pending?pending+' modelin fiyatı henüz yayınlanmadı. Bu modeller toplama dahil edilmedi.':
+        selected.length+' model · Yayınlanan miktarlar ve fiyatlar üzerinden hesaplandı.');
+      set('guestPriceInfo',temporaryList?'Listeniz yalnızca bu sekmede geçerli.':'Listeniz bu tarayıcıda saklanır.');
+    }else{
+      set('guestPriceInfo',visible.length?priced.length+' / '+visible.length+' modelin fiyatı yayınlandı.':'');
+    }
+    const empty=guestOnly?'Listeniz boş':listed.length?'Eşleşen model yok':lastRead?'Henüz yayınlanan model yok':
+      listRequest?'Modeller yükleniyor…':'Liste alınamadı. Yenile ile tekrar deneyin.';
+    list.innerHTML=visible.map(publicPriceRow).join('')||
+      '<div class="card empty"><h2>'+empty+'</h2>'+(guestOnly?
+        '<p>Model kartındaki veya 3D görünümdeki Fiyat listeme ekle düğmesini kullanın.</p>'+action('models','layers-3','Modellere dön'):'')+'</div>';
+  }
   function card(row){
     if(!publisher){
       return '<article class="card archive-card gallery-card" data-model="'+row.id+'">'+preview(row)+
-        '<div class="archive-body"><h2>'+esc(productName(row))+'</h2>'+formatsBar(row)+'</div></article>';
+        '<div class="archive-body"><h2>'+esc(productName(row))+'</h2>'+formatsBar(row)+
+        '<div class="guest-card-action">'+guestButton(row)+'</div></div></article>';
     }
     const busy=processing.has(row.id),q=quote(row),queued=jobs.has(row.id);
     const adminDelete=publisher?.admin&&row.cloud,removing=deletingKey&&row.cloudKey===deletingKey;
@@ -272,7 +352,8 @@ const ModelArchive=(()=>{
       '<div class="archive-money">'+(p?'<strong>'+money(p.gross)+'</strong><p>'+
         (p.qty>1?money(Math.round(p.gross/p.qty))+' / '+(p.kind==='set'?'set':'adet')+' · ':'')+dateText(p.updated)+'</p>':
         '<span class="price-missing">Fiyat henüz yayınlanmadı</span>')+'</div>'+
-      action('open','rotate-3d','3D incele','border')+'</article>';
+      '<div class="guest-row-actions">'+action('open','rotate-3d','3D incele','border')+
+        guestButton(row,guestOnly)+'</div></article>';
   }
   const searchKey=v=>String(v??'').toLocaleLowerCase('tr').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   function filterRows(input){
@@ -292,22 +373,23 @@ const ModelArchive=(()=>{
   function render(){
     if($('arsiv').hidden)return;
     const listed=publisher?rows.filter(r=>r.item):rows.filter(r=>r.remoteOnly&&r.cloud);
-    const filtered=filterRows(publisher?rows:listed);
+    const selected=publisher?[]:listed.filter(r=>guestKeys.has(r.cloudKey));
+    const personal=!publisher&&showList&&guestOnly;
+    const filtered=personal?selected:filterRows(publisher?rows:listed);
+    $('guestSummary').hidden=!personal||!selected.length;
+    if(!publisher)paintGuestPicker();
     $('privateTotal').hidden=!publisher;
     $('publishPriceBar').hidden=!publisher||!catalog.length;
     $('guestPriceBar').hidden=!!publisher;
     $('showPrices').setAttribute('aria-pressed',String(showList));
     $('showModels').setAttribute('aria-pressed',String(!showList));
-    $('archivePrices').hidden=!showList;$('archiveModels').hidden=showList;$('archiveFilters').hidden=!!publisher&&showList;
-    set('listCount',listed.length);set('archiveCount',rows.length);
+    $('archivePrices').hidden=!showList;$('archiveModels').hidden=showList;$('archiveFilters').hidden=personal||!!publisher&&showList;
+    set('listCount',publisher?listed.length:selected.length);set('archiveCount',rows.length);
     const grid=$('archiveGrid'),list=$('priceRows');
     if(!publisher&&lastRead)set('galleryCount',filtered.length+' sonuç');
     if(showList&&!publisher){
       grid.replaceChildren();
-      const count=filtered.filter(r=>r.cloud.publicPrice).length;
-      set('guestPriceInfo',filtered.length?count+' / '+filtered.length+' modelin fiyatı yayınlandı.':'');
-      list.innerHTML=filtered.map(publicPriceRow).join('')||
-        '<div class="card empty"><h2>'+(listed.length?'Eşleşen model yok':lastRead?'Henüz yayınlanan model yok':listRequest?'Modeller yükleniyor…':'Liste alınamadı. Yenile ile tekrar deneyin.')+'</h2></div>';
+      renderGuestList(list,listed,filtered,selected);
     }else if(showList){
       grid.replaceChildren();
       const published=catalog.filter(m=>m.publicPrice).length;
@@ -385,8 +467,10 @@ const ModelArchive=(()=>{
     rows.reverse().sort((a,b)=>b.created-a.created);
     render();syncStatus();
   }
-  function switchView(list){
-    showList=list;render();
+  function switchView(list,mine){
+    showList=list;
+    guestOnly=!publisher&&list&&(mine??rows.some(r=>r.remoteOnly&&r.cloud&&guestKeys.has(r.cloudKey)));
+    render();
   }
   async function saveItem(row,options,qty=1,costs=row.item?.costs||{}){
     if(!publisher)throw Error('Fiyat listesi için yayıncı girişi yapın.');
@@ -440,11 +524,19 @@ const ModelArchive=(()=>{
     const b=e.target.closest('button[data-archive]');
     if(!b||b.disabled)return;
     const act=b.dataset.archive;
-    if(!publisher&&act!=='open')return;
-    if(act==='models'||act==='list'){switchView(act==='list');return}
+    if(act==='models'){switchView(false);return}
+    if(!publisher&&!['open','guest-add','guest-view','guest-remove'].includes(act))return;
+    if(publisher&&act.startsWith('guest-'))return;
+    if(act==='list'){switchView(true);return}
     const ref=b.closest('[data-model]').dataset.model,row=rows.find(r=>String(r.id)===String(ref));
     if(!row||(deletingKey&&row.cloudKey===deletingKey))return;
-    if(!publisher&&!row.remoteOnly)return;
+    if(!publisher){
+      if(!row.remoteOnly||!row.cloud)return;
+      if(act==='guest-view'){openGuestList();return}
+      if(act==='guest-add'||act==='guest-remove'){
+        changeGuestList(row.cloudKey,act==='guest-add');return;
+      }
+    }
     const id=row.id;
     if(act==='edit'){editCard(row);return}
     if(act==='publish'){publishSelection([row]);return}
@@ -628,7 +720,7 @@ const ModelArchive=(()=>{
     if(!connected){$('publishPriceBar').hidden=true;$('privateTotal').hidden=true}
     $('modelFile').disabled=!connected;
     $('selectFile').accept=connected?'image/*,.stl,.3mf,.zip':'image/*';
-    set('archiveIntro',connected?'Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.':'Yayınlanan modelleri 3D olarak inceleyin ve satış fiyatlarını karşılaştırın.');
+    set('archiveIntro',connected?'Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.':'Modelleri 3D olarak inceleyin ve seçtiklerinizi fiyat listenize ekleyin.');
     if(!connected&&!lastRead)set('galleryCount',restoring||listRequest?'Modeller yükleniyor…':'Modeller');
     if(typeof syncModelUpload==='function')syncModelUpload(connected);
     set('githubBadge',restoring?'Oturum kontrol ediliyor…':publisher?.admin?'Yönetici':connected?'Yayıncı etkin':'Herkese açık');
@@ -667,6 +759,7 @@ const ModelArchive=(()=>{
     finally{if(listRequest===op){listRequest=null;syncStatus()}}
   }
   function enter(){
+    if(!publisher)readGuestList();
     refresh();
     if(github)syncList();
   }
@@ -689,7 +782,7 @@ const ModelArchive=(()=>{
     const id=savedId;savedId=null;sessionNote='';
     session?.abort();session=null;
     listRequest?.abort();listRequest=null;
-    publisher=null;jobs.clear();progress='';importController?.abort();
+    publisher=null;jobs.clear();progress='';importController?.abort();guestOnly=false;readGuestList();
     if($('modal').open&&(!$('arsiv').hidden||$('modelCanvas')||$('stopMesh')))closeDialog();
     $('archiveInput').value=$('modelFile').value='';
     $('archiveSearch').value=$('archiveType').value='';limit=12;showList=false;
@@ -738,7 +831,7 @@ const ModelArchive=(()=>{
         savedId=id;
         sessionNote=id?'':'Tarayıcı oturumu saklayamadı. Yenileme sonrası tekrar giriş gerekir. ';
         listRequest?.abort();listRequest=null;
-        session=ctl;publisher=actor;catalog=latest;lastRead=Date.now();showList=false;
+        session=ctl;publisher=actor;catalog=latest;lastRead=Date.now();showList=false;guestOnly=false;
         closeDialog();alertText();syncError();syncStatus();await refresh();
       }catch(e){
         if(ctl.signal.aborted)return;
@@ -902,6 +995,9 @@ const ModelArchive=(()=>{
     }finally{b.disabled=false}
   }
   function init(){
+    readGuestList();
+    on('guestMine',()=>{if(!publisher)switchView(true,true)});
+    on('guestAll',()=>{if(!publisher)switchView(true,false)});
     const input=$('archiveInput'),drop=$('archiveDrop');
     if(!$('modelFile').hasAttribute('accept'))input.removeAttribute('accept');
     for(const id of ['archiveAdd','archiveDrop'])on(id,()=>{if(publisher&&!importing)input.click()});
@@ -925,7 +1021,10 @@ const ModelArchive=(()=>{
     if(github){
       restoring=restorePublisher().finally(()=>{restoring=null;syncStatus()});
       syncStatus();
-      window.addEventListener('storage',e=>{if(e.key===null||e.key===github.saved.scope())checkSession()});
+      window.addEventListener('storage',e=>{
+        if(e.key===null||e.key===guestStorageKey()){readGuestList();if(!publisher)render()}
+        if(e.key===null||e.key===github.saved.scope())checkSession();
+      });
       window.addEventListener('pageshow',checkSession);
       window.addEventListener('focus',checkSession);
       on('githubConnect',()=>publisher?disconnect():signIn());
@@ -936,5 +1035,5 @@ const ModelArchive=(()=>{
       window.addEventListener('online',()=>{if(!$('arsiv').hidden)syncList(true)});
     }
   }
-  return {init,refresh,render,ingest,importMany,config,quote,saveItem,storageError,enter,publishing:()=>!!publisher};
+  return {init,refresh,render,bindGuestPicker,ingest,importMany,config,quote,saveItem,storageError,enter,publishing:()=>!!publisher};
 })();

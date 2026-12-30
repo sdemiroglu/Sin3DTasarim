@@ -99,7 +99,8 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       (data.parts.length>perPage?'<div class="zip-pages"><button id="zipPrev" aria-label="Önceki parçalar">'+icon('arrow-left')+
         '</button><span id="zipRange"></span><button id="zipNext" aria-label="Sonraki parçalar">'+icon('arrow-right')+'</button></div>':''):'')+
     (message?'<p class="archive-feedback" role="status">'+esc(message)+'</p>':'');
-  const body=gallery?'<div class="mesh-gallery">'+(many?choices:'')+stage+'</div>':
+  const body=gallery?'<div class="mesh-gallery">'+(many?choices:'')+stage+
+    '<div class="guest-view-action"><span id="guestOffer"></span><button type="button" id="guestPick" class="btn primary">Fiyat listeme ekle</button></div></div>':
     '<div class="media-grid mesh-editor"><div>'+stage+
     '<div class="mesh-measures"><div><span id="dimCaption">Ölçüler · X × Y × Z</span><b id="modelDims">—</b></div>'+
     '<div><span>Hacim</span><b id="modelVolume">—</b></div><div><span>Yüzey alanı</span><b id="modelArea">—</b></div></div>'+
@@ -210,7 +211,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       on('zipPrev',()=>{page--;thumbnails()});on('zipNext',()=>{page++;thumbnails()});
     }
   }
-  if(gallery){choosePart();return}
+  if(gallery){choosePart();ModelArchive.bindGuestPicker(entry);return}
   if(isSTL)$('modelUnit').onchange=update;
   ['modelScale','modelFill','modelWall','modelSupport','modelDensity','modelSpeed'].forEach(id=>$(id).oninput=update);
   $('modelMaterial').onchange=()=>{

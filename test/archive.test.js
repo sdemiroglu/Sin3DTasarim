@@ -391,13 +391,14 @@ test('Ziyaretçi genel modelleri ve fiyatları inceler. Dosya seçme, sürüklem
   for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveHelp','publishPriceBar','privateTotal','archiveMeta','archivePrices'])assert.equal($(id).hidden,true,id);
   for(const id of ['archiveAdd','archiveDrop','archiveInput','modelFile'])assert.equal($(id).disabled,true,id);
   assert.equal($('archiveCount').textContent,1);
-  assert.equal($('listCount').textContent,1);
+  assert.equal($('listCount').textContent,0);
   assert.equal($('archiveSwitch').hidden,false);
   assert.equal($('selectFile').accept,'image/*');
   const html=$('archiveGrid').innerHTML;
+  assert.match(html,/Fiyat listeme ekle/);
   assert.match(html,/Genel set/);assert.match(html,/3 parça/);
   assert.match(html,/İncele/);assert.match(html,/poster.png/);
-  assert.doesNotMatch(html,/disli.stl|data-archive="(?!open")|Listeye ekle|Ürün adı ver|₺/);
+  assert.doesNotMatch(html,/disli.stl|data-archive="(?!(?:open|guest-add)")|Listeye ekle|Ürün adı ver|₺/);
   const files=[file('disli.stl')];
   $('archiveInput').click=()=>assert.fail('Dosya seçici açılmamalı');
   $('archiveAdd').onclick();$('archiveDrop').onclick();
@@ -474,10 +475,79 @@ test('Genel liste aramayı ve türü korur, satış fiyatı yayıncıya aittir v
   const list=$('priceRows').innerHTML;
   assert.match(list,/25051 kuruş/);assert.match(list,/12526 kuruş/);
   assert.match(list,/Parça 3 · 2 adet/);assert.match(list,/3D incele/);
-  assert.doesNotMatch(list,/Mil|<input|data-archive="(?!open")|Ayarla|indir|Hesaba aktar/);
+  assert.doesNotMatch(list,/Mil|<input|data-archive="(?!(?:open|guest-add)")|Ayarla|indir|Hesaba aktar/);
   $('archiveSearch').value='';$('archiveType').value='3MF';$('archiveType').onchange();
   assert.doesNotMatch($('priceRows').innerHTML,/Mil/);
   $('showModels').onclick();assert.doesNotMatch($('archiveGrid').innerHTML,/Mil/);
   $('archiveType').value='';$('showPrices').onclick();assert.match($('priceRows').innerHTML,/Mil/);
   await page.action('gh-'+data[0].key,'add');assert.equal($('publishPrices').disabled,true);
+});
+
+function guestCatalog(){
+  const make=(c,title,gross)=>({key:c.repeat(32),title,name:title+'.stl',created:1000,size:10,poster:false,
+    publicPrice:gross===null?null:{kind:'unit',qty:1,part:0,gross,updated:Date.now()}});
+  const data=[make('a','Somun',2510),make('b','Vida',4080),make('c','Kapak',null)];
+  const values=new Map(),storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+  const open=async(store=storage)=>{
+    const events={},messages=[];
+    const p=fixture(fixtureDB(),{localStorage:store,notify:t=>messages.push(t),
+      window:{addEventListener(k,cb){events[k]=cb}},
+      TaiGitHub:{saved:{restore:async()=>null,scope:()=>'session'},browse:async()=>data}});
+    p.$('arsiv').hidden=false;await p.$('galleryRefresh').onclick();
+    return {...p,events,messages};
+  };
+  return {open,data,storage,values};
+}
+test('Ziyaretçi fiyat listesi · seçme, tekrarı önleme, tam toplam ve tarayıcıda kalıcılık',async()=>{
+  const {open,data,values}=guestCatalog(),p=await open(),{$}=p;
+  const [a,b]=data.map(m=>'gh-'+m.key);
+  assert.equal($('listCount').textContent,0);
+  await p.action(a,'guest-add');await p.action(a,'guest-add');
+  assert.equal($('listCount').textContent,1);assert.match($('archiveGrid').innerHTML,/Listemde · Gör/);
+  $('archiveSearch').value='Vida';$('archiveSearch').oninput();
+  $('showPrices').onclick();
+  assert.equal($('guestSummary').hidden,false);
+  assert.equal($('guestTotal').textContent,'2510 kuruş');
+  assert.match($('priceRows').innerHTML,/Somun/);assert.doesNotMatch($('priceRows').innerHTML,/Vida|Kapak/);
+  $('guestAll').onclick();assert.match($('priceRows').innerHTML,/Vida/);
+  await p.action(b,'guest-add');await p.action(b,'guest-view');
+  assert.equal($('guestTotalLabel').textContent,'Toplam');assert.equal($('guestTotal').textContent,'6590 kuruş');
+  assert.equal($('listCount').textContent,2);assert.equal(values.size,1);
+  assert.deepEqual(JSON.parse([...values.values()][0]),[data[0].key,data[1].key]);
+  const q=await open();q.$('showPrices').onclick();assert.equal(q.$('guestTotal').textContent,'6590 kuruş');
+  await q.action(a,'guest-remove');assert.equal(q.$('guestTotal').textContent,'4080 kuruş');
+  assert.equal(data.length,3);assert.equal(data[0].publicPrice.gross,2510);
+  p.events.storage({key:[...values.keys()][0]});
+  assert.equal($('listCount').textContent,1);
+  await q.action(b,'guest-remove');assert.equal(q.$('guestSummary').hidden,true);
+  assert.match(q.$('priceRows').innerHTML,/Listeniz boş/);
+  assert.equal(values.size,0);
+  const other=await open();assert.equal(other.$('listCount').textContent,0);
+});
+test('Ziyaretçi · fiyat bekleyen, fiyatı değişen ve yayından kaldırılan ürünler',async()=>{
+  const {open,data}=guestCatalog(),p=await open(),{$}=p;
+  const [a,b,c]=data.map(m=>'gh-'+m.key);
+  await p.action(c,'guest-add');$('showPrices').onclick();
+  assert.equal($('guestTotal').textContent,'—');assert.match($('guestTotalInfo').textContent,/1 model/);
+  await p.action(a,'guest-add');await p.action(b,'guest-add');
+  assert.equal($('guestTotalLabel').textContent,'Ara toplam');
+  assert.equal($('guestTotal').textContent,'6590 kuruş');
+  data[0].publicPrice.gross=9000;data.splice(1,1);await $('galleryRefresh').onclick();
+  assert.equal($('listCount').textContent,2);assert.equal($('guestTotal').textContent,'9000 kuruş');
+  assert.doesNotMatch($('priceRows').innerHTML,/Vida/);
+  await p.action(b,'guest-add');assert.equal($('listCount').textContent,2);
+  data[1].publicPrice={kind:'set',qty:2,part:0,updated:Date.now(),gross:4500};
+  await $('galleryRefresh').onclick();assert.equal($('guestTotal').textContent,'13500 kuruş');
+  assert.equal($('guestTotalLabel').textContent,'Toplam');
+  assert.doesNotMatch($('priceRows').innerHTML,/data-qty-input|data-archive="(?:add|edit|delete|transfer|publish|unlist)"/);
+});
+test('Ziyaretçi · depolama engelliyken sekmedeki liste çalışır ve uyarı verir',async()=>{
+  const {open,data}=guestCatalog(),bad=()=>{throw Error('blocked')};
+  const p=await open({getItem:bad,setItem:bad,removeItem:bad});
+  await p.action('gh-'+data[0].key,'guest-add');
+  await p.action('gh-'+data[1].key,'guest-add');
+  p.$('showPrices').onclick();
+  assert.equal(p.$('guestTotal').textContent,'6590 kuruş');
+  assert.match(p.messages.at(-1),/bu sekmede/);
+  assert.equal((await open()).$('listCount').textContent,0);
 });

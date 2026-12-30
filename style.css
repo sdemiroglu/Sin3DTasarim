@@ -802,3 +802,38 @@ dialog.large:has(.photo-editor){width:min(880px,94vw)}
  .price-share .btn{width:100%}
  .guest-price-heading{gap:5px;margin:17px 0 12px}
 }
+
+/* Ziyaretçinin fiyat listesi */
+.guest-card-action{margin-top:4px}
+.guest-card-action .btn{width:100%}
+.guest-row-actions,.guest-view-action,.guest-tabs,.guest-tabs button{display:flex;align-items:center}
+.guest-row-actions{gap:8px;justify-content:flex-end}
+.guest-row-actions .btn.primary{color:#fff}
+.guest-row-actions [data-archive=guest-remove]{color:#8f2932}
+.guest-row-actions [data-archive=guest-remove]:hover:not(:disabled){color:#8f2932;background:#fff2f3;border-color:#efc9cc}
+.guest-view-action{position:sticky;bottom:0;background:white;padding:14px 0 3px;gap:12px;flex-wrap:wrap;justify-content:space-between;border-top:1px solid var(--line)}
+.guest-view-action span{font-size:14px;color:#23436b;font-weight:610;flex:1 1 194px}
+.guest-tabs{gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.guest-tabs button{gap:7px;padding:8px 14px;justify-content:center;color:#51637b;font-size:14px;font-weight:570;border-radius:8px}
+.guest-tabs span{font-size:12px;min-width:22px;line-height:21px;background:#eef2f8;border-radius:6px;padding:0 4px}
+.guest-tabs [aria-pressed=true]{background:#e9f0ff;color:#1749c3}
+.guest-tabs [aria-pressed=true] span{background:white}
+#guestSummary{flex-wrap:nowrap}
+#guestSummary strong{flex-shrink:0;max-width:52%;text-align:right}
+@media(max-width:880px){
+ .public-price-row .guest-row-actions{grid-column:1/-1;justify-content:flex-end;border-top:1px solid var(--line);padding-top:10px}
+ .public-price-row{grid-template-columns:74px minmax(0,1fr) auto}
+}
+@media(max-width:640px){
+ .public-price-row{grid-template-columns:64px minmax(0,1fr)}
+ .public-price-row .archive-name{grid-column:2}
+ .public-price-row .archive-money{grid-column:1/-1}
+ .guest-row-actions .btn.small{flex:1;font-size:12px;gap:4px;padding-inline:5px}
+ .guest-price-heading{gap:10px}
+ .guest-tabs{width:100%}
+ .guest-tabs button{padding-inline:5px;flex:1;font-size:13px}
+ .guest-view-action .btn{width:100%}
+ .guest-view-action{text-align:center;padding-bottom:8px}
+ #guestSummary{flex-wrap:wrap}
+ #guestSummary strong{max-width:100%;text-align:left}
+}

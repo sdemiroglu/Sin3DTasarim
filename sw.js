@@ -1,7 +1,7 @@
 'use strict';
 // Önbellek anahtarı bu projenin yayın dizinine göre ayrılır.
 const prefix='taisoft-3d-'+self.registration.scope+'-';
-const version=prefix+'fa892aae38da';
+const version=prefix+'d2c24168f332';
 const files=[
   "./",
   "./app.js",
