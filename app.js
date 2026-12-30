@@ -138,6 +138,11 @@ const getData=()=>{
   }
   return data;
 };
+function syncModelUpload(connected){
+  const isModel=mode==='model';
+  $('upload').hidden=isModel&&!connected;
+  if(isModel)set('sourceDesc',connected?'Yayıncı oturumu açık. Yeni modeller ve yalnızca model içeren ZIP dosyaları herkese açık yayınlanır.':'Örnek modeli inceleyin veya yayınlanan modeller için STL/3MF Arşivi’ni açın.');
+}
 function setMode(m,focus=false){
   mode=m;
   all('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.mode===m?'true':'false'));
@@ -150,10 +155,8 @@ function setMode(m,focus=false){
   $('sampleModel').hidden=!isModel;
   $('upload').className='btn '+(isModel?'primary':'border');
   $('upload').innerHTML=icon('upload')+(isModel?'Model yükle':'Yükle');
-  if(isModel){
-    set('sourceTitle','3D modelden hesapla');
-    set('sourceDesc',ModelArchive.publishing()?'Yayıncı oturumu açık. Yeni modeller ve yalnızca model içeren ZIP dosyaları herkese açık yayınlanır.':'STL, 3MF veya ZIP dosyanızı seçin. Giriş yapmadan yüklediğiniz modeller bu tarayıcıda kalır.');
-  }
+  if(isModel)set('sourceTitle','3D modelden hesapla');
+  syncModelUpload(ModelArchive.publishing());
   showMediaThumbnail();
   if(m==='manual'&&focus)$('grams').focus({preventScroll:true});
 }
@@ -437,8 +440,8 @@ async function importData(file){
 }
 function guide(){
   showDialog('Kullanım rehberi','<div class="help"><h3>Ürün fotoğrafı</h3><p>Baskıya dokunun. Nesneler birleşiyorsa Renk veya Çiz ile ayırın. Ekle ve Sil ile düzeltip Sadece seçim görünümünde kontrol edin. Bilinen yüksekliği mm olarak girin. Yalnız seçili pikseller ölçüme alınır.</p><h3>Filament fiyatları</h3><p>Fiyatlar menüsünden stoklu tek makara fiyatlarını karşılaştırın. Belirli bir ürünü seçin veya birim fiyatı elle girin. Otomatik tutar en düşük izlenen stoklu üründen gelir. Eski teklifler fiyat değişiminden etkilenmez.</p>'+
-    '<h3>STL/3MF Arşivi</h3><p>Hesaplayıcıdan yüklediğiniz modeller de arşive eklenir. Tek ürüne ait STL ve 3MF dosyalarını alt klasörleriyle birlikte ZIP olarak yükleyin. ZIP tek kartta saklanır. İncele ile tüm seti açıp küçük görsellerden bir parçayı seçebilirsiniz. Özgün konum dosyalardaki koordinatları, Yan yana ise ayrılmış parçaları gösterir. Görselin altında Ürün adı ver seçeneğini kullanın. Kalemden baskı fotoğrafı ekleyebilir veya modelden tahmini baskı görünümü oluşturabilirsiniz. Önizlemeye dokunarak modeli döndürün, STL birimini kontrol edin veya 3MF ve ZIP içinden bir parça seçin. Doluluk, duvar, destek ve malzeme ayarlarını değiştirip Hesaba aktar ile ayrıntılı maliyeti görün.</p>'+
-    '<h3>GitHub arşivi</h3><p>Yayınlanan STL, 3MF ve ZIP dosyalarını her cihazda giriş yapmadan görebilir ve indirebilirsiniz. Yayıncı girişi yalnızca depoya yazabilecek kişiler içindir. Bu oturumdayken yeni modeller herkese açık yayınlanır. Eski modelleri yayınlamak için ayrı onay verin. Depo yöneticileri, model kartındaki Cihazdan ve GitHub’dan sil düğmesiyle iki kopyayı birlikte kaldırabilir. Ek dosyaları olan ZIP’ler için ayrıca onay istenir. Paylaşımda ZIP’in tüm içeriği indirilebilir. Özel dosyalarınızı yayınlamayın. Yenileme sonrasında oturum bu tarayıcıda açık kalır. Oturumu kapatmak için STL/3MF Arşivi bölümünden Yayıncı çıkışı düğmesini kullanın.</p>'+
+    '<h3>STL/3MF Arşivi</h3><p>Ziyaretçiler yayınlanan modelleri arayabilir ve İncele ile 3D görünümü açabilir. Model yüklemek ve fiyat listesini kullanmak için sağ üstten Yayıncı girişi yapın. Hesaplayıcıdan yüklediğiniz modeller de arşive eklenir. Tek ürüne ait STL ve 3MF dosyalarını alt klasörleriyle birlikte ZIP olarak yükleyin. ZIP tek kartta saklanır. İncele ile tüm seti açıp küçük görsellerden bir parçayı seçebilirsiniz. Özgün konum dosyalardaki koordinatları, Yan yana ise ayrılmış parçaları gösterir. Görselin altında Ürün adı ver seçeneğini kullanın. Kalemden baskı fotoğrafı ekleyebilir veya modelden tahmini baskı görünümü oluşturabilirsiniz. Önizlemeye dokunarak modeli döndürün, STL birimini kontrol edin veya 3MF ve ZIP içinden bir parça seçin. Doluluk, duvar, destek ve malzeme ayarlarını değiştirip Hesaba aktar ile ayrıntılı maliyeti görün.</p>'+
+    '<h3>GitHub arşivi</h3><p>Yayınlanan modeller her cihazdan incelenebilir. Herkese açık GitHub deposundaki dosyalara internet üzerinden erişilebilir. Yayıncı girişi yalnızca depoya yazabilecek kişiler içindir. Bu oturumdayken yeni modeller herkese açık yayınlanır. Eski modelleri yayınlamak için ayrı onay verin. Depo yöneticileri, model kartındaki Cihazdan ve GitHub’dan sil düğmesiyle iki kopyayı birlikte kaldırabilir. Ek dosyaları olan ZIP’ler için ayrıca onay istenir. Paylaşımda ZIP’in tüm içeriği indirilebilir. Özel dosyalarınızı yayınlamayın. Yenileme sonrasında oturum bu tarayıcıda açık kalır. Oturumu kapatmak için STL/3MF Arşivi bölümünden Yayıncı çıkışı düğmesini kullanın.</p>'+
     '<h3>3D Fiyat Listesi</h3><p>Arşivde Listeye ekle ile modelleri bir araya getirin. Adedi listeden değiştirin. Görüntüleyicide Listeyi güncelle ile özel ayarları kaydedin. Her satır ayrı bir baskı işi sayılır. Tahminleri dilimleyiciyle doğrulayın. Fiyat listesi bu tarayıcıda saklanır. Modeller ve fiyat listesi JSON yedeğine dahil edilmez.</p>'+
     '<h3>Dilimleyici ekranı</h3><p>Toplam gramajı ve süreyi gösteren ekranı seçin. Okuma için özeti kırpmanız yararlı olur. Türkçe veya İngilizce değerleri kontrol edip aktarın.</p>'+
     '<h3>Elle giriş ve maliyetler</h3><p>Destekler dahil tek parçanın filamentini ve süresini yazın. Ondalıklar için virgül veya nokta kullanın. Binlik ayırıcı girmeyin. Fire karşılığı, tekrarlanan üretim maliyetinin başarı oranına bölünmesiyle bulunur.</p>'+

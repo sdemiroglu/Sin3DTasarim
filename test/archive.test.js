@@ -62,6 +62,8 @@ function fixture(indexedDB=fixtureDB(),options={}){
     cleanText:(s,n)=>s.slice(0,n),freshValues:()=>({...defaults}),currentRate:()=>459,rateMode:()=>'auto',
     window:{addEventListener(){}},$,all:()=>[],set:(id,v)=>{$(id).textContent=v},on:(id,fn)=>{$(id).onclick=fn},
     tr:String,esc:String,icon:String,duration:String,money:x=>x+' kuruş',dateText:String,notify(){},ask:(t,m,b,fn)=>fn()};
+  // Yerel kayıt testleri, oturumu geri yüklenen ve ağa yazmayan bir yayıncıyla çalışır.
+  env.TaiGitHub={saved:{current:()=>1,restore:async()=>({actor:{latest:async()=>[]},id:1})}};
   Object.assign(env,options);
   vm.createContext(env);
   vm.runInContext(source('models.js')+'\n'+source('archive.js')+'\nthis.api=ModelArchive',env);
@@ -148,7 +150,7 @@ test('Adet güncellenirken özel hazırlık bedeli korunur ve eski alanlar temiz
 // Her açılış ayrı bir JavaScript bağlamı kullanır. Yalnızca cihaz verileri paylaşılır.
 function publisherDevice(){
   const db=fixtureDB(),archive=fixtureDB(),values=new Map(),calls=[];
-  const device={status:200,blocked:false,db,archive,values,calls};
+  const device={status:200,blocked:false,db,archive,values,calls,push:true};
   const secret='github'+'_pat_'+'fixture';
   device.open=async(pathname='/Sin3DTasarim/')=>{
     const events={};
@@ -165,7 +167,7 @@ function publisherDevice(){
         if(device.status===0)throw Error('offline');
         if(device.status!==200)return new Response('{}',{status:device.status});
         if(auth&&auth!=='Bearer '+secret)return new Response('{}',{status:401});
-        if(url.endsWith('/Sin3DTasarim'))return Response.json({full_name:'sdemiroglu/Sin3DTasarim',private:false,default_branch:'main'});
+        if(url.endsWith('/Sin3DTasarim'))return Response.json({full_name:'sdemiroglu/Sin3DTasarim',private:false,default_branch:'main',permissions:{push:device.push}});
         return new Response('{}',{status:404});
       }};
     vm.createContext(env);vm.runInContext(source('github.js')+'\nthis.gh=TaiGitHub',env);
@@ -188,8 +190,9 @@ function publisherDevice(){
 test('Yayıncı oturumu Yenile ve sayfa açılışında korunur, çıkış tüm sekmelerde kalıcıdır',async()=>{
   const device=publisherDevice(),a=await device.open();
   assert.equal(a.api.publishing(),false);
-  const {row}=await ingest(a.api,file('disli.stl'));
-  await a.api.saveItem(row,null,2);
+  const local=fixture(device.archive);
+  const {row}=await ingest(local.api,file('disli.stl'));
+  await local.api.saveItem(row,null,2);
   await a.login();
   assert.equal(a.api.publishing(),true);
   assert.equal(device.values.size,1);
@@ -370,4 +373,83 @@ test('ZIP · bozuk model bulunan sete fiyat, görsel veya eksik kayıt eklenmez'
   await assert.rejects(ingest(api,f),/parça.3mf/);
   const {models,files,posters}=indexedDB.tables;
   assert.equal(models.size+files.size+posters.size,0);
+});
+
+test('Ziyaretçi yalnızca genel modelleri inceler. Dosya seçme, sürükleme ve fiyat işlemleri kapalıdır',async()=>{
+  const db=fixtureDB(),local=fixture(db);
+  const {row}=await ingest(local.api,file('disli.stl'));
+  await local.api.saveItem(row,null);
+  const model={key:'b'.repeat(32),name:'zip1.zip',title:'Genel set',created:Date.now(),size:222,poster:true,
+    bundle:{files:2,count:3,formats:['STL','3MF'],extras:0}};
+  const guest=fixture(db,{TaiGitHub:{saved:{restore:async()=>null},browse:async()=>[model],picture:()=>'/poster.png'}});
+  const {$,api}=guest;
+  $('arsiv').hidden=false;
+  await $('galleryRefresh').onclick();
+  assert.equal(api.publishing(),false);
+  assert.equal($('githubConnect').disabled,false);
+  assert.equal($('galleryStatus').hidden,false);
+  for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveHelp','archiveSwitch','archiveMeta','archivePrices'])assert.equal($(id).hidden,true,id);
+  for(const id of ['archiveAdd','archiveDrop','archiveInput','modelFile'])assert.equal($(id).disabled,true,id);
+  assert.equal($('archiveCount').textContent,1);
+  assert.equal($('listCount').textContent,0);
+  assert.equal($('selectFile').accept,'image/*');
+  const html=$('archiveGrid').innerHTML;
+  assert.match(html,/Genel set/);assert.match(html,/3 parça/);
+  assert.match(html,/İncele/);assert.match(html,/poster.png/);
+  assert.doesNotMatch(html,/disli.stl|data-archive="(?!open")|Listeye ekle|Ürün adı ver|₺/);
+  const files=[file('disli.stl')];
+  $('archiveInput').click=()=>assert.fail('Dosya seçici açılmamalı');
+  $('archiveAdd').onclick();$('archiveDrop').onclick();
+  $('archiveInput').files=files;$('archiveInput').onchange();
+  $('archiveDrop').classList={remove(){}};
+  $('archiveDrop').ondrop({preventDefault(){},dataTransfer:{files}});
+  await api.importMany(files);
+  await assert.rejects(ingest(api,files[0]),/yayıncı girişi/);
+  await assert.rejects(api.saveItem(row,null),/yayıncı girişi/);
+  await guest.action(row.id,'delete');await guest.action(row.id,'unlist');
+  $('showPrices').onclick();
+  assert.equal($('archivePrices').hidden,true);
+  assert.equal(db.tables.models.size,1);assert.ok(db.tables.models.get(row.id).item);
+});
+
+test('Yükleme araçları girişle açılır. Çıkışta liste gizlenir ve tekrar girişte yerel bilgiler korunur',async()=>{
+  const device=publisherDevice(),local=fixture(device.archive);
+  const {row}=await ingest(local.api,file('disli.stl'));
+  await local.api.saveItem(row,null,2);
+  const a=await device.open(),{$}=a;
+  $('arsiv').hidden=false;
+  await a.refresh();
+  assert.equal($('archiveCount').textContent,0);
+  await a.login('github_pat_invalid');
+  assert.equal($('archiveDrop').hidden,true);
+  await a.login();
+  for(const id of ['archiveAdd','archiveDrop','archiveSwitch','githubPanel','archiveMeta','archiveHelp'])assert.equal($(id).hidden,false,id);
+  for(const id of ['archiveAdd','archiveDrop','archiveInput','modelFile'])assert.equal($(id).disabled,false,id);
+  assert.equal($('galleryStatus').hidden,true);
+  assert.equal($('archiveCount').textContent,1);
+  $('showPrices').onclick();
+  assert.equal($('archivePrices').hidden,false);
+  await $('githubConnect').onclick();
+  for(const id of ['archiveAdd','archiveDrop','archivePrices','archiveSwitch'])assert.equal($(id).hidden,true,id);
+  assert.equal($('archiveCount').textContent,0);
+  assert.equal($('archiveGrid').innerHTML.includes('disli.stl'),false);
+  await a.login();
+  assert.equal($('listCount').textContent,1);
+  assert.equal(device.archive.tables.models.get(row.id).item.qty,2);
+});
+
+test('Yazma yetkisi doğrulanamayan kullanıcı ve yetkisi kaldırılan kayıtlı oturum galeriye döner',async()=>{
+  const d=publisherDevice(),p=await d.open();
+  d.push=false;
+  await p.login();
+  assert.equal(p.api.publishing(),false);
+  assert.equal(p.$('archiveAdd').hidden,true);
+  assert.match(p.$('githubLoginError').textContent,/yetkisi doğrulanamadı/);
+  d.push=true;await p.login();assert.equal(p.api.publishing(),true);
+  d.push=undefined;
+  const next=await d.open();
+  assert.equal(next.api.publishing(),false);
+  assert.equal(next.$('archiveDrop').hidden,true);
+  assert.equal(next.$('galleryStatus').hidden,false);
+  assert.equal(d.db.tables.sessions.size,0);
 });

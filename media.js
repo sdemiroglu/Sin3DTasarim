@@ -5,7 +5,10 @@ function initMedia(){
     if(/iPhone|iPad|Android|iPod/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&navigator.platform==='MacIntel')$('captureFile').click();
     else webcam();
   });
-  on('upload',()=>$(mode==='model'?'modelFile':'selectFile').click());
+  on('upload',()=>{
+    if(mode==='model'&&!ModelArchive.publishing())return;
+    $(mode==='model'?'modelFile':'selectFile').click();
+  });
   for(const id of ['selectFile','captureFile'])$(id).onchange=e=>{
     const file=e.target.files[0];e.target.value='';if(file)handlePhoto(file);
   };
@@ -41,6 +44,7 @@ function resizePhoto(src,w,h,longSide){
 let pendingImage=0;
 async function handlePhoto(file){
   if(/\.(stl|3mf|zip)$/i.test(file.name)){
+    if(!ModelArchive.publishing()){notify('Model yüklemek için yayıncı girişi yapın.');return}
     pendingImage++;setMode('model');return loadModel(file);
   }
   const m=mode==='ocr'?'ocr':'photo',serial=++pendingImage;

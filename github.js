@@ -139,7 +139,9 @@ const TaiGitHub=(()=>{
       admin=false;
       check(info?.full_name?.toLowerCase()===repo.toLowerCase()&&info.private===false,
         'Yayın için sdemiroglu/Sin3DTasarim deposu herkese açık olmalıdır.');
-      check(!info.archived&&info.permissions?.push!==false,'Bu hesap depoya yazamıyor. GitHub yazma yetkinizi kontrol edin.');
+      if(info.archived||!(info.permissions?.push===true||info.permissions?.admin===true)){
+        throw Object.assign(Error('Yayıncı yetkisi doğrulanamadı. GitHub depo yazma izninizi kontrol edin.'),{publisherDenied:true});
+      }
       check(typeof info.default_branch==='string'&&info.default_branch!==branch,'Arşiv dalı sitenin varsayılan dalı olamaz.');
       admin=info.permissions?.admin===true;
     }

@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-180.png">
-  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.6.0</title>
+  <title>Tai_Soft • 3D Baskı Hesaplayıcı v1.6.1</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -66,8 +66,8 @@
       </div>
      </div>
      <div id="manualText" hidden>Bir parça için filament miktarını ve baskı süresini aşağıya girin.</div>
-     <input type="file" hidden accept="image/*,.stl,.3mf,.zip" id="selectFile">
-     <input type="file" multiple hidden accept=".stl,.3mf,.zip,model/stl,model/3mf,application/zip" id="modelFile">
+     <input type="file" hidden accept="image/*" id="selectFile">
+     <input type="file" multiple hidden disabled accept=".stl,.3mf,.zip,model/stl,model/3mf,application/zip" id="modelFile">
      <input type="file" hidden accept="image/*" capture="environment" id="captureFile">
      <div class="source-status" id="sourceStatus" hidden></div>
     </section>
@@ -129,12 +129,15 @@
   <button class="mobile-price" id="jump"><span>Satış fiyatı <strong id="mobileAmount">—</strong></span><span>Özeti gör <i data-ico="arrow-right"></i></span></button>
  </section>
  <section id="arsiv" hidden>
-  <div class="page-title">
-   <div><h1>STL/3MF Arşivi</h1><p>Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.</p></div>
-   <button class="btn primary new" id="archiveAdd"><i data-ico="upload"></i>Model yükle</button>
-   <input type="file" id="archiveInput" multiple hidden accept=".stl,.3mf,.zip,model/stl,model/3mf,application/zip">
+  <div class="page-title archive-heading">
+   <div><h1>STL/3MF Arşivi</h1><p id="archiveIntro">Yayınlanan modelleri 3D olarak inceleyin.</p></div>
+   <div class="archive-account">
+    <button class="btn primary new" id="archiveAdd" hidden disabled><i data-ico="upload"></i>Model yükle</button>
+    <button class="btn border new" id="githubConnect" disabled><i data-ico="lock-keyhole"></i>Yayıncı girişi</button>
+   </div>
+   <input type="file" id="archiveInput" multiple hidden disabled accept=".stl,.3mf,.zip,model/stl,model/3mf,application/zip">
   </div>
-  <div class="card github-panel">
+  <div class="card github-panel" id="githubPanel" hidden>
    <div class="github-summary">
     <i data-ico="database"></i>
     <div><h2>GitHub arşivi <span class="badge" id="githubBadge">Herkese açık</span></h2>
@@ -144,13 +147,16 @@
    <div class="buttons">
     <button class="btn border small" id="githubRefresh"><i data-ico="refresh-cw"></i>Yenile</button>
     <button class="btn primary small" id="githubPublishAll" hidden><i data-ico="upload"></i>Yerel modelleri yayınla</button>
-    <button class="btn border small" id="githubConnect"><i data-ico="lock-keyhole"></i>Yayıncı girişi</button>
    </div>
-   <p id="githubNote">Ziyaretçiler arşivi görebilir. Giriş yapmadan yüklediğiniz dosyalar yalnızca bu cihazda kalır.</p>
-   <p id="githubError" class="note" role="alert" hidden></p>
+   <p id="githubNote"></p>
   </div>
+  <p id="githubError" class="note" role="alert" hidden></p>
   <div class="archive-toolbar">
-   <div class="archive-switch" role="group" aria-label="Arşiv görünümü">
+   <div class="gallery-status" id="galleryStatus">
+    <strong id="galleryCount" role="status">Modeller yükleniyor…</strong>
+    <button class="btn border small" id="galleryRefresh" aria-label="Modelleri yenile"><i data-ico="refresh-cw"></i>Yenile</button>
+   </div>
+   <div class="archive-switch" id="archiveSwitch" hidden role="group" aria-label="Arşiv görünümü">
     <button id="showModels" aria-pressed="true">Modeller <span id="archiveCount">0</span></button>
     <button id="showPrices" aria-pressed="false">3D Fiyat Listesi <span id="listCount">0</span></button>
    </div>
@@ -162,12 +168,12 @@
   <div id="archiveProgress" role="status" hidden></div>
   <div id="archiveAlert" class="note" role="alert" hidden></div>
   <div id="archiveModels">
-   <button id="archiveDrop">
+   <button id="archiveDrop" hidden disabled>
     <span class="archive-upload-icon"><i data-ico="file-plus-2"></i></span>
     <span><strong>STL, 3MF veya ZIP dosyası ekleyin</strong><small>Tek bir ürünün parçalarını ZIP olarak yükleyin. Her ZIP arşivde tek kartta görünür.</small></span>
     <span class="set-upload"><i data-ico="upload"></i>Dosya seç</span>
    </button>
-   <div class="archive-meta"><span id="archiveUsage"></span><span id="archiveBasis"></span></div>
+   <div class="archive-meta" id="archiveMeta" hidden><span id="archiveUsage"></span><span id="archiveBasis"></span></div>
    <div class="archive-grid" id="archiveGrid"></div>
    <button id="moreModels" class="btn border" hidden>Daha fazla göster</button>
   </div>
@@ -178,7 +184,7 @@
    </div>
    <div id="priceRows"></div>
   </div>
-  <p class="hint archive-help"><i data-ico="info"></i><span>GitHub’daki modelleri herkes görebilir ve indirebilir. Depo yöneticisi yayınlanmış modelleri GitHub arşivinden de silebilir. Fiyat listeniz ve teklifleriniz bu tarayıcıda kalır.</span></p>
+  <p class="hint archive-help" id="archiveHelp" hidden><i data-ico="info"></i><span>GitHub’da yayınladığınız dosyalar herkese açıktır. Depo yöneticisi yayınlanmış modelleri GitHub arşivinden de silebilir. Fiyat listeniz ve teklifleriniz bu tarayıcıda kalır.</span></p>
  </section>
  <section id="teklifler" hidden>
   <div class="page-title"><div><h1>Tekliflerim</h1><p>Teklifler ve gerçekleşen maliyetler bu tarayıcıda saklanır.</p></div>
@@ -213,7 +219,7 @@
   </div>
  </section>
 </main>
-<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.6.0</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
+<footer class="wrap"><span>Tai_Soft 3D &nbsp;·&nbsp; v1.6.1</span><span><i data-ico="lock-keyhole"></i> Hesaplar bu cihazda saklanır.</span></footer>
 <input hidden id="importRates" type="file" accept=".json,application/json">
 <dialog id="modal" aria-labelledby="dialogTitle">
  <div class="dialog-head"><h2 id="dialogTitle"></h2><button class="iconbtn" aria-label="Kapat" id="close"><i data-ico="x"></i></button></div>

@@ -720,3 +720,36 @@ dialog.large:has(.photo-editor){width:min(880px,94vw)}
  .zip-parts{gap:4px}
  .zip-controls button{font-size:11px}
 }
+
+/* Arşiv başlığı ve ziyaretçi galerisi */
+.archive-account,.gallery-status{display:flex;align-items:center;gap:10px}
+.archive-account{margin-left:auto;flex-shrink:0;justify-content:flex-end}
+.archive-account .btn{min-height:45px}
+.gallery-status{gap:15px}
+.gallery-status strong{font-size:15px;color:#314562}
+#githubError{margin:0 0 16px}
+.gallery-card .archive-preview{height:220px}
+.gallery-card .archive-formats{margin-top:auto;padding-top:5px}
+.gallery-card .archive-body h2{font-weight:650}
+.mesh-gallery{max-width:700px;margin-inline:auto}
+.mesh-gallery .mesh-stage{margin:0 auto}
+.mesh-gallery .field{margin-bottom:12px}
+.mesh-gallery .mesh-drag{margin-bottom:12px}
+.mesh-gallery .zip-parts canvas{max-height:95px;object-fit:contain}
+@media(max-width:760px){
+ .archive-heading{flex-wrap:wrap;row-gap:12px}
+ .archive-heading>div:first-child{min-width:0}
+ .archive-account{gap:8px}
+ .archive-account .btn{padding-inline:11px;font-size:13px;min-height:40px}
+}
+@media(max-width:540px){
+ .archive-heading:has(#archiveAdd:not([hidden])) .archive-account{width:100%}
+ .archive-account .btn{padding-inline:10px;font-size:12px}
+ .archive-account:has(#archiveAdd:not([hidden])) .btn{flex:1}
+ .gallery-status{width:100%;justify-content:space-between}
+ .gallery-status .btn{min-height:38px}
+}
+@media(max-width:365px){
+ .archive-account{gap:6px}
+ .archive-account .btn{padding-inline:7px}
+}

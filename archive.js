@@ -9,7 +9,8 @@ const ModelArchive=(()=>{
   const tables=['models','files','posters'];
   let pendingDB=null,rows=[],generation=0,limit=12,showList=false;
   const processing=new Set();
-  let importing=false;
+  let importing=false,importController=null;
+  const signedOut='Model yüklemek için yayıncı girişi yapın.';
   const dbName=()=> 'taisoft.3d.archive.1:'+(location.protocol==='file:'?'local':new URL('.',location.href).pathname);
   const validFile=f=>/\.(stl|3mf|zip)$/i.test(f.name.trim())&&f.size>0;
   function database(){
@@ -134,7 +135,9 @@ const ModelArchive=(()=>{
     return {cfg,params,result,calc,error,choice,many:row.parts.length>1};
   }
   async function ingest(file,signal,existing=null){
-    const remote=existing?.remoteOnly,auto=!existing&&publisher;
+    if(restoring)await restoring;
+    if(!publisher)throw Error(signedOut);
+    const actor=publisher,remote=existing?.remoteOnly,auto=!existing&&typeof actor.upload==='function';
     let row=remote?null:existing,warning='',data;
     if(!row){
       if(!validFile(file))throw Error('Boş olmayan bir STL, 3MF veya ZIP dosyası seçin.');
@@ -143,6 +146,7 @@ const ModelArchive=(()=>{
         data=await modelWorker(file,'ZIP',signal);
         if(signal.aborted)throw Error(cancelMeshMessage);
       }
+      if(actor!==publisher||signal.aborted)throw Error(cancelMeshMessage);
       try{row=await insert(file,remote?existing.cloudKey:null,existing?.title||'')}catch(e){warning=storageError(e)}
     }
     if(row)processing.add(row.id);
@@ -164,9 +168,9 @@ const ModelArchive=(()=>{
       if(row&&existing?.cloud)row={...row,cloud:existing.cloud,title:existing.cloud.title||''};
       data.title=row?.title||existing?.title||'';
       let notice='';
-      if(auto&&auto===publisher&&row?.parts&&!signal.aborted&&data.bundle?.extras){
+      if(auto&&actor===publisher&&row?.parts&&!signal.aborted&&data.bundle?.extras){
         notice='ZIP’te model dışında '+data.bundle.extras+' dosya var. Set cihazda saklandı. Tüm ZIP’i paylaşmak için GitHub’da yayınla düğmesini kullanın.';
-      }else if(auto&&auto===publisher&&row?.parts&&!signal.aborted){
+      }else if(auto&&actor===publisher&&row?.parts&&!signal.aborted){
         enqueue([row]);
         notice='Bu cihaza kaydedildi. GitHub yayın durumunu arşivden takip edin.';
       }
@@ -197,7 +201,7 @@ const ModelArchive=(()=>{
       (disabled?' disabled':'')+'>'+icon(ic)+(style==='icon'?'':esc(label))+'</button>';
   }
   const productName=row=>row.title||'Adsız model';
-  const canEdit=row=>row.cloud?!!publisher:!row.remoteOnly;
+  const canEdit=row=>!!publisher&&(!!row.cloud||!row.remoteOnly);
   const coverType=row=>row.cloud?.cover||row.cover||'';
   const publicPreview=row=>row.cloud?.poster&&(row.remoteOnly||!row.hasPoster||
     (row.cloud.cover&&(row.cover!==row.cloud.cover||row.cloud.edition!==(row.edition||''))));
@@ -213,7 +217,7 @@ const ModelArchive=(()=>{
     return '<button class="archive-preview'+(photo?' print-photo':'')+'" data-archive="open" aria-label="'+esc('3D görüntüleyicide aç · '+productName(row))+'"'+(busy?' disabled':'')+'>'+
       (publicPreview(row)?'<img src="'+esc(github.picture(row.cloud))+'" alt="" loading="lazy" referrerpolicy="no-referrer">':
         row.hasPoster?'<img data-poster="'+row.id+'" alt="" loading="lazy">':busy?'<span class="mesh-spin"></span>':icon('file-box'))+
-      (small?'':'<span class="mesh-badge">'+icon(row.cloud?'database':'hard-drive-download')+esc(locationLabel)+'</span>'+
+      (small?'':(locationLabel?'<span class="mesh-badge">'+icon(row.cloud?'database':'hard-drive-download')+esc(locationLabel)+'</span>':'')+
         (row.bundle?'<span class="set-badge">'+icon('layers-3')+row.bundle.count+' parça</span>':'')+
         (coverType(row)?'<span class="cover-caption">'+(photo?'Baskı fotoğrafı':'Baskı simülasyonu')+'</span>':'')+
         '<span class="preview-hover">'+icon('rotate-3d')+'</span>')+'</button>';
@@ -222,16 +226,23 @@ const ModelArchive=(()=>{
     const title=q.choice>=0?row.parts[q.choice].name||'Parça '+(q.choice+1):q.many?row.parts.length+' parça':'';
     return [title,q.result?.dims?mmText(q.result.dims):''].filter(Boolean).map(esc).join(' · ');
   }
+  function formatsBar(row,ready=true,busy=false){
+    const types=row.bundle?['ZIP',...row.bundle.formats]:[row.format];
+    return '<div class="archive-formats">'+types.map(f=>'<span class="badge-'+esc(f)+'">'+esc(f)+'</span>').join('')+
+      action('open','arrow-right',ready?'İncele':'Tekrar dene','inspect',busy)+'</div>';
+  }
   function card(row){
+    if(!publisher){
+      return '<article class="card archive-card gallery-card" data-model="'+row.id+'">'+preview(row)+
+        '<div class="archive-body"><h2>'+esc(productName(row))+'</h2>'+formatsBar(row)+'</div></article>';
+    }
     const busy=processing.has(row.id),q=quote(row),queued=jobs.has(row.id);
     const adminDelete=publisher?.admin&&row.cloud,removing=deletingKey&&row.cloudKey===deletingKey;
     const label=removing?'Siliniyor…':row.cloud?(row.remoteOnly?'GitHub':'GitHub ve cihaz'):queued?'Gönderiliyor…':row.cloudKey?'Yayın kontrolü gerekli':'Bu cihaz';
-    const formats=row.bundle?['ZIP',...row.bundle.formats]:[row.format];
     return '<article class="card archive-card" data-model="'+row.id+'"'+(removing?' inert aria-busy="true"':'')+'>'+preview(row,false,label)+
       '<div class="archive-body">'+productHeading(row)+
       '<p>'+(row.bundle?row.bundle.files+' dosya · ':'')+bytes(row.size)+' · '+dateText(row.created)+'</p><p>'+detail(row,q)+'</p>'+
-      '<div class="archive-formats">'+formats.map(f=>'<span class="badge-'+esc(f)+'">'+esc(f)+'</span>').join('')+
-        action('open','arrow-right',row.parts||row.remoteOnly?'İncele':'Tekrar dene','inspect',busy)+'</div>'+
+      formatsBar(row,row.parts||row.remoteOnly,busy)+
       '<div class="archive-stats">'+(busy?'Model inceleniyor…':row.remoteOnly?'<p>Ölçüler ve fiyat, model açıldığında hesaplanır.</p>':priceLine(q))+'</div>'+
       '<div class="archive-actions">'+
       action(row.item?'list':'add',row.item?'check':'plus',row.item?'Listede · Gör':'Listeye ekle',row.item?'border':'primary',busy||(!row.remoteOnly&&!row.item&&!!q.error))+
@@ -251,7 +262,8 @@ const ModelArchive=(()=>{
   }
   function render(){
     if($('arsiv').hidden)return;
-    const listed=rows.filter(r=>r.item);
+    if(!publisher)showList=false;
+    const listed=publisher?rows.filter(r=>r.item):[];
     $('showPrices').setAttribute('aria-pressed',String(showList));
     $('showModels').setAttribute('aria-pressed',String(!showList));
     $('archivePrices').hidden=!showList;$('archiveModels').hidden=showList;$('archiveFilters').hidden=showList;
@@ -273,12 +285,14 @@ const ModelArchive=(()=>{
       const filtered=rows.filter(r=>(!f||r.format===f||r.bundle?.formats.includes(f))&&
         (!term||[r.title||'',r.name].some(v=>v.toLocaleLowerCase('tr').includes(term))||
           r.parts?.some(p=>p.name?.toLocaleLowerCase('tr').includes(term))));
+      if(!publisher&&lastRead)set('galleryCount',filtered.length+' model');
       set('archiveUsage',filtered.length+' model · '+bytes(filtered.reduce((n,r)=>n+r.size,0)));
       set('archiveBasis','Tahmini satış fiyatı · STL birimi varsayılan olarak mm');
       const visible=filtered.slice(0,limit);
       grid.innerHTML=visible.map(card).join('')||(rows.length?
-        '<div class="card empty"><h2>Eşleşen model yok</h2><p>Arama metnini veya tür filtresini değiştirin.</p></div>':'');
-      migratePreview(visible);
+        '<div class="card empty"><h2>Eşleşen model yok</h2><p>Arama metnini veya tür filtresini değiştirin.</p></div>':
+        !publisher&&lastRead?'<div class="card empty"><h2>Henüz yayınlanan model yok</h2></div>':'');
+      if(publisher)migratePreview(visible);
       $('moreModels').hidden=filtered.length<=limit;
     }
     const imgs=all('img[data-poster]',showList?list:grid);
@@ -300,7 +314,7 @@ const ModelArchive=(()=>{
     migrating=true;
     setTimeout(async()=>{
       try{
-        if($('arsiv').hidden||importing||sending||processing.has(row.id))return;
+        if(!publisher||$('arsiv').hidden||importing||sending||processing.has(row.id))return;
         attempted.add(row.id);
         const image=await printPreview(row,new AbortController().signal);
         await update(row.id,{cover:'print',hasPoster:true},image,true);
@@ -310,7 +324,10 @@ const ModelArchive=(()=>{
     },180);
   }
   async function refresh(){
+    if(!publisher&&restoring)await restoring;
     const seq=++generation;
+    // Ziyaretçi görünümüne cihazda bekleyen özel kayıtları ve fiyatları taşıma.
+    if(!publisher){merge([]);return}
     try{
       const records=await read('models');
       if(seq!==generation)return;
@@ -322,7 +339,7 @@ const ModelArchive=(()=>{
   }
   function merge(records){
     const remote=new Map(catalog.map(file=>[file.key,file]));
-    rows=records.map(r=>{
+    rows=(publisher?records:[]).map(r=>{
       const cloud=remote.get(r.cloudKey);
       if(cloud)remote.delete(r.cloudKey);
       return {...r,cloud,title:cloud?cloud.title||'':r.title||''};
@@ -333,24 +350,28 @@ const ModelArchive=(()=>{
     render();syncStatus();
   }
   function switchView(list){
-    showList=list;render();
+    showList=!!publisher&&list;render();
   }
   async function saveItem(row,options,qty=1,costs=row.item?.costs||{}){
+    if(!publisher)throw Error('Fiyat listesi için yayıncı girişi yapın.');
     const result=await update(row.id,{item:{qty,options,costs:currentCosts(costs)}});
     await refresh();return result;
   }
   function importMany(files){
+    if(!publisher){notify(signedOut);return}
     location.hash='arsiv';route();
     return batch(files);
   }
   async function batch(files){
+    if(!publisher)return;
+    const actor=publisher;
     if(importing){notify('Mevcut yüklemenin bitmesini bekleyin.');return}
     const selected=Array.from(files);
     if(!selected.length)return;
     const valid=selected.filter(validFile);
     if(!valid.length){alertText('Boş olmayan STL, 3MF veya ZIP dosyaları seçin.');return}
     importing=true;
-    const controller=new AbortController();
+    const controller=importController=new AbortController();
     $('archiveAdd').disabled=$('archiveDrop').disabled=true;
     $('archiveSearch').value=$('archiveType').value='';limit=12;
     switchView(false);alertText();
@@ -361,7 +382,7 @@ const ModelArchive=(()=>{
     let ok=0,missed=selected.length-valid.length,failed=0,last='',notice='';
     try{
       for(const file of valid){
-        if(controller.signal.aborted)break;
+        if(controller.signal.aborted||publisher!==actor)break;
         set('archiveStep',(ok+failed+1)+' / '+valid.length+' · '+file.name);
         try{
           const {warning,notice:info,data}=await ingest(file,controller.signal);
@@ -371,9 +392,9 @@ const ModelArchive=(()=>{
       }
     }finally{
       progress.hidden=true;progress.replaceChildren();
-      $('archiveAdd').disabled=$('archiveDrop').disabled=false;
-      importing=false;
-      await refresh();
+      importing=false;importController=null;
+      syncStatus();await refresh();
+      if(actor!==publisher)return;
       const info=[controller.signal.aborted?'İşlem durduruldu.':'',ok+' model hazır.',missed?missed+' geçersiz dosya atlandı.':'',failed?failed+' dosya işlenemedi. '+last:''].filter(Boolean).join(' ');
       if(missed||failed||controller.signal.aborted||notice)alertText(info+' '+notice);
       else if(!$('arsiv').hidden&&!$('modal').open)notify(info);
@@ -383,9 +404,11 @@ const ModelArchive=(()=>{
     const b=e.target.closest('button[data-archive]');
     if(!b||b.disabled)return;
     const act=b.dataset.archive;
+    if(!publisher&&act!=='open')return;
     if(act==='models'||act==='list'){switchView(act==='list');return}
     const ref=b.closest('[data-model]').dataset.model,row=rows.find(r=>String(r.id)===String(ref));
     if(!row||(deletingKey&&row.cloudKey===deletingKey))return;
+    if(!publisher&&!row.remoteOnly)return;
     const id=row.id;
     if(act==='edit'){editCard(row);return}
     if(act==='publish'){publishSelection([row]);return}
@@ -466,7 +489,7 @@ const ModelArchive=(()=>{
       if(!title&&!poster){set('editCardError','Lütfen bir ürün adı girin.');input.focus();return}
       if(title===(row.title||'')&&!poster){closeDialog();return}
       checkSession();
-      if(shared&&(!current||current!==publisher||sending)){
+      if(!current||current!==publisher||(shared&&sending)){
         set('editCardError','Oturumu ve devam eden aktarımları kontrol edin.');return;
       }
       if(jobs.has(row.id)||processing.has(row.id))return;
@@ -506,6 +529,7 @@ const ModelArchive=(()=>{
     input.focus();
   }
   async function removeLocal(id){
+    if(!publisher)return;
     try{await remove(id);await refresh();notify('Model bu cihazdan silindi.')}catch(e){alertText(storageError(e))}
   }
   function confirmRemoval(row){
@@ -559,18 +583,25 @@ const ModelArchive=(()=>{
   function syncStatus(){
     if(!github)return;
     const connected=!!publisher,candidates=publishable().length;
+    for(const id of ['archiveAdd','archiveDrop','githubPanel','archiveMeta','archiveHelp','archiveSwitch'])
+      $(id).hidden=!connected;
+    for(const id of ['archiveAdd','archiveDrop','archiveInput'])$(id).disabled=!connected||importing;
+    $('galleryStatus').hidden=connected;
+    $('modelFile').disabled=!connected;
+    $('selectFile').accept=connected?'image/*,.stl,.3mf,.zip':'image/*';
+    set('archiveIntro',connected?'Baskı görünümünü inceleyin, ürüne ad verin ve baskı fiyatlarını karşılaştırın.':'Yayınlanan modelleri 3D olarak inceleyin.');
+    if(!connected&&!lastRead)set('galleryCount',restoring||listRequest?'Modeller yükleniyor…':'Modeller');
+    if(typeof syncModelUpload==='function')syncModelUpload(connected);
     set('githubBadge',restoring?'Oturum kontrol ediliyor…':publisher?.admin?'Yönetici':connected?'Yayıncı etkin':'Herkese açık');
     set('githubStatus',progress||(listRequest?'Arşiv yenileniyor…':
       (lastRead?catalog.length+' genel model · '+new Date(lastRead).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'})+' itibarıyla':'Henüz eşitlenmedi')));
-    $('githubRefresh').disabled=!!restoring||!!listRequest||sending;
+    $('galleryRefresh').disabled=$('githubRefresh').disabled=!!restoring||!!listRequest||sending;
     $('githubConnect').disabled=!!restoring;
     $('githubPublishAll').hidden=!connected||!candidates;
     $('githubPublishAll').disabled=sending;
     $('githubConnect').innerHTML=icon('lock-keyhole')+(connected?'Yayıncı çıkışı':'Yayıncı girişi');
     $('publisherNotice').hidden=!connected;
-    set('githubNote',sessionNote+(connected?'Yeni modeller herkese açık yayınlanır. Ek dosya içeren ZIP’ler için paylaşım onayı gerekir. Aktarım bitene kadar sekmeyi açık tutun.':
-      'Yayınlanan modelleri herkes görebilir ve indirebilir. Giriş yapmadan yüklediğiniz dosyalar yalnızca bu cihazda kalır.'));
-    if(typeof mode!=='undefined'&&mode==='model')set('sourceDesc',connected?'Yayıncı oturumu açık. Yeni modeller GitHub’da herkese açık yayınlanır.':'Yüklediğiniz modeller bu tarayıcıda kalır.');
+    set('githubNote',connected?sessionNote+'Yeni modeller herkese açık yayınlanır. Ek dosya içeren ZIP’ler için paylaşım onayı gerekir. Aktarım bitene kadar sekmeyi açık tutun.':'');
   }
   async function syncList(force=false){
     if(restoring)await restoring;
@@ -584,8 +615,15 @@ const ModelArchive=(()=>{
       await refresh();
     }catch(e){
       if(op.signal.aborted)return;
-      if(publisher&&e.status===401)await disconnect('expired');
-      else syncError(e.message+' Yerel modeller korunuyor.');
+      if(publisher&&(e.status===401||e.publisherDenied)){
+        await disconnect(e.publisherDenied?'denied':'expired');
+        if(!publisher&&!lastRead){
+          const error=$('githubError').textContent;
+          await syncList(true);
+          if(!publisher)syncError(error);
+        }
+      }
+      else syncError(publisher?e.message+' Yerel modeller korunuyor.':'Modeller yenilenemedi. Bağlantınızı kontrol edip tekrar deneyin.');
     }
     finally{if(listRequest===op){listRequest=null;syncStatus()}}
   }
@@ -599,7 +637,7 @@ const ModelArchive=(()=>{
       const saved=await github.saved.restore(ctl.signal);
       if(!saved||github.saved.current()!==saved.id)return;
       savedId=saved.id;session=ctl;publisher=saved.actor;
-      render();
+      await refresh();
     }catch{
       sessionNote='Bu tarayıcıda kayıtlı oturum okunamadı. ';
     }
@@ -612,10 +650,17 @@ const ModelArchive=(()=>{
     const id=savedId;savedId=null;sessionNote='';
     session?.abort();session=null;
     listRequest?.abort();listRequest=null;
-    publisher=null;jobs.clear();progress='';
-    const message=reason==='expired'?'GitHub erişim anahtarı geçersiz veya süresi dolmuş. Yeni anahtarla yayıncı girişi yapın.':
+    publisher=null;jobs.clear();progress='';importController?.abort();
+    if($('modal').open&&(!$('arsiv').hidden||$('modelCanvas')||$('stopMesh')))closeDialog();
+    $('archiveInput').value=$('modelFile').value='';
+    $('archiveSearch').value=$('archiveType').value='';limit=12;showList=false;
+    $('archiveProgress').hidden=true;alertText();
+    $('archiveGrid').replaceChildren();$('priceRows').replaceChildren();$('archivePrices').hidden=true;
+    set('listCount',0);set('listTotal','');set('listInfo','');
+    const message=reason==='denied'?'Yayıncı yetkisi doğrulanamadı. GitHub depo izinlerinizi kontrol edin.':
+      reason==='expired'?'GitHub erişim anahtarı geçersiz veya süresi dolmuş. Yeni anahtarla yayıncı girişi yapın.':
       reason==='other'?'Yayıncı oturumu başka bir sekmede kapatıldı.':'Yayıncı oturumu kapatıldı. Gönderilmemiş modeller bu cihazda kalır.';
-    syncError(reason==='expired'?message:'');syncStatus();refresh();
+    syncError(reason==='expired'||reason==='denied'?message:'');syncStatus();refresh();
     notify(message);
     if(id&&reason!=='other'){
       try{await github.saved.forget(id)}
@@ -654,7 +699,7 @@ const ModelArchive=(()=>{
         sessionNote=id?'':'Tarayıcı oturumu saklayamadı. Yenileme sonrası tekrar giriş gerekir. ';
         listRequest?.abort();listRequest=null;
         session=ctl;publisher=actor;catalog=latest;lastRead=Date.now();
-        closeDialog();syncError();syncStatus();await refresh();
+        closeDialog();alertText();syncError();syncStatus();await refresh();
       }catch(e){
         if(ctl.signal.aborted)return;
         set('githubLoginError',e.message);button.disabled=false;button.textContent='Tekrar dene';
@@ -725,15 +770,16 @@ const ModelArchive=(()=>{
   }
   async function fetchModel(row,act,b){
     const ctl=new AbortController();
+    const actor=publisher;
     b.disabled=true;
-    showDialog('GitHub’dan alınıyor','<div class="mesh-load"><div class="mesh-spin"></div><div><strong>'+esc(row.name)+
+    showDialog('GitHub’dan alınıyor','<div class="mesh-load"><div class="mesh-spin"></div><div><strong>'+esc(actor?row.name:productName(row))+
       '</strong><p id="githubDownload" class="hint"></p></div></div><div class="buttons"><button id="githubAbort" class="btn border">Vazgeç</button></div>',false,()=>ctl.abort());
     on('githubAbort',closeDialog);
     try{
       const file=await github.download(row.cloud,ctl.signal,(n,count)=>{
         if(!ctl.signal.aborted)set('githubDownload',bytes(row.size)+' · '+n+' / '+count+' parça');
       });
-      if(ctl.signal.aborted)return;
+      if(ctl.signal.aborted||actor!==publisher)return;
       if(act==='download'){closeDialog();download(file,row.name);return}
       if(act==='add'){
         set('githubDownload','Ölçüler ve fiyat hesaplanıyor…');
@@ -751,16 +797,17 @@ const ModelArchive=(()=>{
   function init(){
     const input=$('archiveInput'),drop=$('archiveDrop');
     if(!$('modelFile').hasAttribute('accept'))input.removeAttribute('accept');
-    for(const id of ['archiveAdd','archiveDrop'])on(id,()=>input.click());
-    input.onchange=()=>{const files=[...input.files];input.value='';batch(files)};
-    drop.ondragover=e=>{e.preventDefault();drop.classList.add('drag')};
+    for(const id of ['archiveAdd','archiveDrop'])on(id,()=>{if(publisher&&!importing)input.click()});
+    input.onchange=()=>{const files=[...input.files];input.value='';if(publisher)batch(files)};
+    drop.ondragover=e=>{e.preventDefault();if(publisher)drop.classList.add('drag')};
     drop.ondragleave=()=>drop.classList.remove('drag');
-    drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');batch(e.dataTransfer.files)};
+    drop.ondrop=e=>{e.preventDefault();drop.classList.remove('drag');if(publisher)batch(e.dataTransfer.files)};
     $('archiveSearch').oninput=$('archiveType').onchange=()=>{limit=12;render()};
     on('moreModels',()=>{limit+=12;render()});
     on('showModels',()=>switchView(false));on('showPrices',()=>switchView(true));
     $('archiveGrid').onclick=$('priceRows').onclick=handle;
     $('priceRows').onchange=async e=>{
+      if(!publisher)return;
       const el=e.target;if(!el.matches('[data-qty-input]'))return;
       const id=Number(el.closest('[data-model]').dataset.model),row=rows.find(r=>r.id===id),qty=Number(el.value);
       if(!row?.item)return;
@@ -776,6 +823,7 @@ const ModelArchive=(()=>{
       window.addEventListener('focus',checkSession);
       on('githubConnect',()=>publisher?disconnect():signIn());
       on('githubRefresh',()=>syncList(true));
+      on('galleryRefresh',()=>syncList(true));
       on('githubPublishAll',()=>publishSelection(publishable()));
       window.addEventListener('online',()=>{if(!$('arsiv').hidden)syncList(true)});
     }

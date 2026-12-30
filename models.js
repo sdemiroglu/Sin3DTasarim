@@ -16,6 +16,7 @@ function initModels(){
     file.removeAttribute('accept');
   file.onchange=()=>{
     const files=[...file.files];file.value='';
+    if(!ModelArchive.publishing())return;
     if(files.length>1)ModelArchive.importMany(files);
     else if(files[0])loadModel(files[0]);
   };
@@ -44,6 +45,8 @@ function showModelImage(){
   if(!modelPoster&&!modelState)loadExampleMesh().catch(()=>{});
 }
 async function loadModel(file,sample=false,entry=null,transfer=false){
+  const gallery=!ModelArchive.publishing()&&!!entry?.cloud;
+  if(!sample&&!gallery&&!ModelArchive.publishing()){notify('Model yüklemek için yayıncı girişi yapın.');return}
   const filename=sample?'Dişli seti.3mf':entry?.name||file.name.trim();
   if(!sample&&(!/\.(stl|3mf|zip)$/i.test(filename)||!file.size)){
     notify('Boş olmayan bir STL, 3MF veya ZIP seçin.');return;
@@ -53,31 +56,40 @@ async function loadModel(file,sample=false,entry=null,transfer=false){
     '<div class="buttons"><button class="btn border" id="stopMesh">Vazgeç</button></div>',false,()=>controller.abort());
   on('stopMesh',closeDialog);
   try{
+    if(gallery){
+      const data=await modelWorker(file,entry.format,controller.signal);
+      if(controller.signal.aborted)return;
+      data.title=entry.title||'Adsız model';
+      modelDialog(data,null,entry,false,'',null,true);
+      return;
+    }
     const {data,row,warning,notice}=sample?{data:await loadExampleMesh()}:await ModelArchive.ingest(file,controller.signal,entry);
-    if(controller.signal.aborted)return;
+    if(controller.signal.aborted||(!sample&&!ModelArchive.publishing()))return;
     data.filename=cleanText(filename,220);
     modelDialog(data,null,entry?row:null,transfer,warning||notice||(!entry&&row?'STL/3MF Arşivi’ne kaydedildi.':''),row);
   }catch(e){
     if(controller.signal.aborted)return;
-    showDialog('Model açılamadı','<p>'+esc(e.message)+'</p><div class="buttons"><button class="btn border" id="meshCancel">Kapat</button><button class="btn primary" id="retryMesh">Başka dosya seç</button></div>');
-    on('meshCancel',closeDialog);on('retryMesh',()=>{closeDialog();$('modelFile').click()});
+    const retry=ModelArchive.publishing();
+    showDialog('Model açılamadı','<p>'+esc(e.message)+'</p><div class="buttons"><button class="btn border" id="meshCancel">Kapat</button>'+
+      (retry?'<button class="btn primary" id="retryMesh">Başka dosya seç</button>':'')+'</div>');
+    on('meshCancel',closeDialog);
+    if(retry)on('retryMesh',()=>{closeDialog();if(ModelArchive.publishing())$('modelFile').click()});
   }
 }
-function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntry=entry){
-  const cfg=entry?ModelArchive.config(entry):method==='demo'&&!active?freshValues():getData();
+function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntry=entry,gallery=false){
+  const canPick=!entry&&ModelArchive.publishing();
+  const cfg=gallery?null:entry?ModelArchive.config(entry):method==='demo'&&!active?freshValues():getData();
   const saved=entry?.item?.options||old?.options||{};
   const isSTL=data.format==='STL',many=data.parts.length>1,bundle=data.bundle;
   let spread=true,page=0,drawn=-1;
   const perPage=4;
   const snames=data.parts.map((part,i)=>(i+1)+'. '+(part.name||'Parça '+(i+1)));
-  const choices='<label class="field full">Fiyatlandırılacak parça<select id="modelPart"><option value="-1">Tüm parçalar ('+data.parts.length+') · 1 set</option>'+
+  const choices='<label class="field full">'+(gallery?'Görüntülenecek parça':'Fiyatlandırılacak parça')+'<select id="modelPart"><option value="-1">Tüm parçalar ('+data.parts.length+') · 1 set</option>'+
     snames.map((n,i)=>'<option value="'+i+'">'+esc(n)+'</option>').join('')+'</select></label>';
   const unitField='<label class="field unit-field">STL birimi<select id="modelUnit"><option value="1">Milimetre</option><option value="10">Santimetre</option><option value="25.4">İnç</option><option value="1000">Metre</option></select></label>';
   let view=null,solids=[],bounds,result,params,calc,choice;
   const compact=matchMedia('(max-width:640px)');
-  showDialog(entry?'3D görüntüleyici':'3D modelden hesapla',
-    '<div class="media-grid mesh-editor"><div>'+
-    '<div class="mesh-file">'+icon('file-box')+'<strong>'+esc(data.title||data.filename)+'</strong></div>'+
+  const stage='<div class="mesh-file">'+icon('file-box')+'<strong>'+esc(data.title||data.filename)+'</strong></div>'+
     '<div class="mesh-stage"><canvas id="modelCanvas" width="820" height="580" tabindex="0" aria-label="Üç boyutlu modeli döndürmek için sürükleyin veya ok tuşlarını kullanın"></canvas>'+
     '<span class="mesh-badge">'+data.format+(bundle?' · '+bundle.files+' dosya · '+bundle.count+' parça':'')+'</span>'+
     '<div class="mesh-tools">'+[['modelZoomOut','minus','Uzaklaştır'],['modelZoomIn','plus','Yaklaştır'],['modelReset','rotate-ccw','Görünümü sıfırla']].map(([id,ic,label])=>'<button id="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(ic)+'</button>').join('')+'</div></div>'+
@@ -87,7 +99,9 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       '<div class="zip-parts" id="zipParts" aria-label="Setin parçaları"></div>'+
       (data.parts.length>perPage?'<div class="zip-pages"><button id="zipPrev" aria-label="Önceki parçalar">'+icon('arrow-left')+
         '</button><span id="zipRange"></span><button id="zipNext" aria-label="Sonraki parçalar">'+icon('arrow-right')+'</button></div>':''):'')+
-    (message?'<p class="archive-feedback" role="status">'+esc(message)+'</p>':'')+
+    (message?'<p class="archive-feedback" role="status">'+esc(message)+'</p>':'');
+  const body=gallery?'<div class="mesh-gallery">'+(many?choices:'')+stage+'</div>':
+    '<div class="media-grid mesh-editor"><div>'+stage+
     '<div class="mesh-measures"><div><span id="dimCaption">Ölçüler · X × Y × Z</span><b id="modelDims">—</b></div>'+
     '<div><span>Hacim</span><b id="modelVolume">—</b></div><div><span>Yüzey alanı</span><b id="modelArea">—</b></div></div>'+
     '<p id="meshCheck" class="hint"></p>'+
@@ -106,11 +120,15 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
     '<p class="hint">Yazıcınızın bir saatte ortalama kaç gram filament tükettiğini girin. Destek payı, hesaplanan gramaja eklenir.</p></details>'+
     '<div class="mesh-quote" id="meshQuote" aria-live="polite"><span id="meshUsage"></span><strong id="meshAmount"></strong><small id="meshQty"></small></div></div></div>'+
     '<div class="buttons mesh-actions">'+
-    (!entry?'<button id="anotherModel" class="btn border">'+icon('upload')+'Başka dosya</button>':'')+
+    (canPick?'<button id="anotherModel" class="btn border">'+icon('upload')+'Başka dosya</button>':'')+
     (listEntry?.parts?'<button id="listModel" class="btn border" disabled>'+icon('plus')+(listEntry.item?'Listeyi güncelle':'Listeye ekle')+'</button>':'')+
-    '<button class="btn primary" disabled id="applyModel">'+icon('check')+'Hesaba aktar</button></div>',true,()=>{
-      view?.dispose();if(compact.removeEventListener)compact.removeEventListener('change',arrange);else compact.removeListener?.(arrange);
-    });
+    '<button class="btn primary" disabled id="applyModel">'+icon('check')+'Hesaba aktar</button></div>';
+  showDialog(entry?'3D görüntüleyici':'3D modelden hesapla',body,true,()=>{
+    view?.dispose();
+    if(!gallery){
+      if(compact.removeEventListener)compact.removeEventListener('change',arrange);else compact.removeListener?.(arrange);
+    }
+  });
   const editor=document.querySelector('.mesh-editor');
   function arrange(){
     if(compact.matches){
@@ -121,12 +139,14 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       if(many)editor.querySelector('.mesh-fields').prepend($('modelPart').parentElement);
     }
   }
-  arrange();if(compact.addEventListener)compact.addEventListener('change',arrange);else compact.addListener?.(arrange);
   view=MeshView.interactive($('modelCanvas'));
-  if(isSTL)$('modelUnit').value=String(saved.unit??1);
   if(many)$('modelPart').value=String(saved.choice??-1);
-  $('modelMaterial').value=cfg.material;
-  $('modelPrice').dataset.mode=entry?(saved.rateMode||rateMode(cfg.material)):method==='demo'&&!active?rateMode(cfg.material):priceMode;
+  if(!gallery){
+    arrange();if(compact.addEventListener)compact.addEventListener('change',arrange);else compact.addListener?.(arrange);
+    if(isSTL)$('modelUnit').value=String(saved.unit??1);
+    $('modelMaterial').value=cfg.material;
+    $('modelPrice').dataset.mode=entry?(saved.rateMode||rateMode(cfg.material)):method==='demo'&&!active?rateMode(cfg.material):priceMode;
+  }
   function update(){
     const material=$('modelMaterial').value,price=val('modelPrice'),rateMode=$('modelPrice').dataset.mode;
     params={choice,material,price,rateMode,unit:isSTL?val('modelUnit'):1,scale:val('modelScale'),fill:val('modelFill'),
@@ -179,9 +199,9 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
     if(bundle&&many){
       if(choice>=0)page=Math.floor(choice/perPage);
       thumbnails();
-      set('dimCaption',(choice<0?'Özgün konumdaki set':'Seçili parça')+' · X × Y × Z');
+      if(!gallery)set('dimCaption',(choice<0?'Özgün konumdaki set':'Seçili parça')+' · X × Y × Z');
     }
-    view.update(solids,bounds,spread);update();
+    view.update(solids,bounds,spread);if(!gallery)update();
   }
   if(many)$('modelPart').onchange=choosePart;
   if(bundle&&many){
@@ -191,6 +211,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       on('zipPrev',()=>{page--;thumbnails()});on('zipNext',()=>{page++;thumbnails()});
     }
   }
+  if(gallery){choosePart();return}
   if(isSTL)$('modelUnit').onchange=update;
   ['modelScale','modelFill','modelWall','modelSupport','modelDensity','modelSpeed'].forEach(id=>$(id).oninput=update);
   $('modelMaterial').onchange=()=>{
@@ -215,7 +236,7 @@ function modelDialog(data,old=null,entry=null,transfer=false,message='',listEntr
       closeDialog();notify(listEntry.item?'Fiyat listesi güncellendi.':'3D Fiyat Listesi’ne eklendi.');
     }catch(e){if(button.isConnected){button.disabled=false;notify(ModelArchive.storageError(e))}}
   });
-  if(!entry)on('anotherModel',()=>{closeDialog();$('modelFile').click()});
+  if(canPick)on('anotherModel',()=>{closeDialog();if(ModelArchive.publishing())$('modelFile').click()});
   on('applyModel',()=>{
     update();if(!calc||calc.error||result.error)return;
     const name=bundle&&choice>=0?(data.title?data.title+' · ':'')+data.parts[choice].name:
