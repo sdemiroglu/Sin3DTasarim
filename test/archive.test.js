@@ -343,3 +343,31 @@ test('Eski yerel baskı görünümü yenilenir. Kullanıcının seçtiği fotoğ
   assert.equal(db.tables.models.get(photo.id).cover,'photo');assert.equal(db.tables.posters.get(photo.id),'özel');
   assert.equal(db.tables.files.size,2);
 });
+
+test('ZIP · tek kayıt, tüm set ve parça fiyatı, tür ve alt klasör araması',async()=>{
+  const {api,indexedDB,$}=fixture();
+  const f=new File([require('./zip-fixture.js').mixed()],'Parçalar.ZIP');
+  const {row}=await ingest(api,f);
+  const {files,posters,models}=indexedDB.tables;
+  assert.equal(files.size,1);assert.equal(posters.size,1);assert.equal(models.size,1);
+  assert.deepEqual(await files.get(row.id).arrayBuffer(),await f.arrayBuffer());
+  assert.equal(row.bundle.files,2);assert.equal(row.bundle.count,3);
+  const set=api.quote(row);assert.equal(set.choice,-1);assert.ok(set.calc.gross>0);
+  const part=api.quote(await api.saveItem(row,{...set.params,choice:2},1));
+  assert.ok(part.result.weight>0&&part.result.weight<set.result.weight);
+  $('arsiv').hidden=false;await api.refresh();
+  for(const kind of ['ZIP','STL','3MF']){
+    $('archiveType').value=kind;api.render();assert.match($('archiveGrid').innerHTML,/3 parça/);
+  }
+  $('archiveSearch').value='alt/tek';api.render();assert.match($('archiveGrid').innerHTML,/Parçalar.ZIP/);
+  $('archiveSearch').value='bulunmayan';api.render();assert.match($('archiveGrid').innerHTML,/Eşleşen model yok/);
+});
+test('ZIP · bozuk model bulunan sete fiyat, görsel veya eksik kayıt eklenmez',async()=>{
+  const {api,indexedDB}=fixture(),{zip}=require('./zip-fixture.js');
+  await api.refresh();
+  const src=await file('disli.stl').arrayBuffer();
+  const f=new File([zip({'tek.stl':src,'parça.3mf':'broken'})],'Hatalı.zip');
+  await assert.rejects(ingest(api,f),/parça.3mf/);
+  const {models,files,posters}=indexedDB.tables;
+  assert.equal(models.size+files.size+posters.size,0);
+});

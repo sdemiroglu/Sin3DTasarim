@@ -21,7 +21,7 @@ const TaiGitHub=(()=>{
     const keys=new Set();
     return doc.models.map(row=>{
       check(row&&modelId(row.key)&&!keys.has(row.key));keys.add(row.key);
-      check(typeof row.name==='string'&&row.name.length<=512&&/\.(stl|3mf)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name));
+      check(typeof row.name==='string'&&row.name.length<=512&&/\.(stl|3mf|zip)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name));
       check(Number.isSafeInteger(row.size)&&row.size>0&&Number.isSafeInteger(row.created)&&row.created>0&&row.created<8.64e15);
       check(Array.isArray(row.hashes)&&row.hashes.length===Math.ceil(row.size/chunkSize)&&row.hashes.every(h=>typeof h==='string'&&/^[a-f0-9]{64}$/.test(h)));
       check(typeof row.poster==='boolean');
@@ -29,8 +29,17 @@ const TaiGitHub=(()=>{
       check(typeof title==='string'&&title.length<=72&&!/[\x00-\x1f\x7f]/.test(title));
       check(['','print','photo'].includes(cover)&&(!cover||row.poster));
       check(edition===''||modelId(edition));
+      let bundle=null;
+      if(/\.zip$/i.test(row.name)){
+        const meta=row.bundle;
+        check(meta&&Number.isInteger(meta.files)&&meta.files>=1&&Number.isInteger(meta.count)&&
+          meta.count>=meta.files&&meta.count<=1500&&Number.isInteger(meta.extras)&&meta.extras>=0&&meta.extras<=10000);
+        check(Array.isArray(meta.formats)&&meta.formats.length>0&&meta.formats.length<=2&&
+          meta.formats.every(f=>f==='STL'||f==='3MF'));
+        bundle={files:meta.files,count:meta.count,formats:meta.formats,extras:meta.extras};
+      }
       return {key:row.key,name:row.name,size:row.size,created:row.created,hashes:row.hashes,poster:row.poster,
-        title:title.trim(),cover,edition};
+        title:title.trim(),cover,edition,bundle};
     });
   }
   function path(row,i){
@@ -156,8 +165,8 @@ const TaiGitHub=(()=>{
     }
     async function upload(record,file,poster,progress=()=>{}){
       const row={key:record.key,name:record.name,size:file.size,created:record.created,poster:!!poster,hashes:[],
-        title:record.title||'',cover:poster?(record.cover||''):'',edition:''};
-      check(modelId(row.key)&&row.size>0&&row.size===record.size&&/\.(stl|3mf)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name)&&row.name.length<=512);
+        title:record.title||'',cover:poster?(record.cover||''):'',edition:'',bundle:record.bundle||null};
+      check(modelId(row.key)&&row.size>0&&row.size===record.size&&/\.(stl|3mf|zip)$/i.test(row.name)&&!/[\x00-\x1F/\\]/.test(row.name)&&row.name.length<=512);
       const files=[],count=Math.ceil(file.size/chunkSize);
       for(let i=0;i<count;i++){
         abort();progress(i+1,count,'dosya');

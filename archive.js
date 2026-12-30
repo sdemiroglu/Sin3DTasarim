@@ -11,7 +11,7 @@ const ModelArchive=(()=>{
   const processing=new Set();
   let importing=false;
   const dbName=()=> 'taisoft.3d.archive.1:'+(location.protocol==='file:'?'local':new URL('.',location.href).pathname);
-  const validFile=f=>/\.(stl|3mf)$/i.test(f.name.trim())&&f.size>0;
+  const validFile=f=>/\.(stl|3mf|zip)$/i.test(f.name.trim())&&f.size>0;
   function database(){
     if(!pendingDB)pendingDB=new Promise((resolve,reject)=>{
       const request=indexedDB.open(dbName(),1);
@@ -104,7 +104,7 @@ const ModelArchive=(()=>{
     set('archiveAlert',text);$('archiveAlert').hidden=!text;
   }
   function summary(data){
-    return data.parts.map(part=>({name:part.name,solids:part.solids.map(s=>({
+    return data.parts.map(part=>({name:part.name,type:part.type,source:part.source,solids:part.solids.map(s=>({
       lo:s.lo,hi:s.hi,faces:s.tri.length/9,volume:s.volume,area:s.area,open:s.open,flipped:s.flipped
     }))}));
   }
@@ -137,7 +137,12 @@ const ModelArchive=(()=>{
     const remote=existing?.remoteOnly,auto=!existing&&publisher;
     let row=remote?null:existing,warning='',data;
     if(!row){
-      if(!validFile(file))throw Error('Boş olmayan bir STL veya 3MF dosyası seçin.');
+      if(!validFile(file))throw Error('Boş olmayan bir STL, 3MF veya ZIP dosyası seçin.');
+      // Eksik veya bozuk bir seti fiyatlandırmamak için önce tüm parçaları doğrula.
+      if(/\.zip$/i.test(file.name.trim())){
+        data=await modelWorker(file,'ZIP',signal);
+        if(signal.aborted)throw Error(cancelMeshMessage);
+      }
       try{row=await insert(file,remote?existing.cloudKey:null,existing?.title||'')}catch(e){warning=storageError(e)}
     }
     if(row)processing.add(row.id);
@@ -145,7 +150,7 @@ const ModelArchive=(()=>{
       if(row&&!$('arsiv').hidden)refresh();
       if(signal.aborted)throw Error(cancelMeshMessage);
       const name=row?.name||file.name.trim(),format=name.split('.').pop().toUpperCase();
-      data=await modelWorker(file,format,signal);
+      if(!data)data=await modelWorker(file,format,signal);
       if(signal.aborted)throw Error(cancelMeshMessage);
       data.filename=cleanText(name,220);
       if(row&&(!row.parts||!row.hasPoster||!row.cover)){
@@ -153,16 +158,19 @@ const ModelArchive=(()=>{
         let poster;
         try{if(row.cover!=='photo')poster=MeshView.poster(solids,TSGeometry.bounds(solids))}
         catch{warning='Önizleme oluşturulamadı. Asıl dosya arşivde.'}
-        try{row=await update(row.id,{parts,error:'',...(poster?{hasPoster:true,cover:'print'}:{})},poster)}
+        try{row=await update(row.id,{parts,bundle:data.bundle||null,error:'',...(poster?{hasPoster:true,cover:'print'}:{})},poster)}
         catch(e){warning='Önizleme kaydedilemedi. '+storageError(e)}
       }
       if(row&&existing?.cloud)row={...row,cloud:existing.cloud,title:existing.cloud.title||''};
       data.title=row?.title||existing?.title||'';
-      if(auto&&auto===publisher&&row?.parts&&!signal.aborted){
+      let notice='';
+      if(auto&&auto===publisher&&row?.parts&&!signal.aborted&&data.bundle?.extras){
+        notice='ZIP’te model dışında '+data.bundle.extras+' dosya var. Set cihazda saklandı. Tüm ZIP’i paylaşmak için GitHub’da yayınla düğmesini kullanın.';
+      }else if(auto&&auto===publisher&&row?.parts&&!signal.aborted){
         enqueue([row]);
-        warning='Bu cihaza kaydedildi. GitHub yayın durumunu arşivden takip edin.';
+        notice='Bu cihaza kaydedildi. GitHub yayın durumunu arşivden takip edin.';
       }
-      return {data,row,warning};
+      return {data,row,warning,notice};
     }catch(e){
       if(row&&!row.parts){
         try{await update(row.id,{error:signal.aborted?'İşlem durduruldu.':e.message})}catch{}
@@ -200,12 +208,13 @@ const ModelArchive=(()=>{
       '" aria-label="'+esc(label+' · Ürün adını ve görselini düzenle')+'" title="Ürün adını ve görselini düzenle"'+
       (processing.has(row.id)||jobs.has(row.id)||(row.cloud&&sending)?' disabled':'')+'><span>'+esc(label)+'</span>'+icon('pencil-line')+'</button></h2>';
   }
-  function preview(row,small=false){
+  function preview(row,small=false,locationLabel=''){
     const busy=processing.has(row.id),photo=coverType(row)==='photo';
     return '<button class="archive-preview'+(photo?' print-photo':'')+'" data-archive="open" aria-label="'+esc('3D görüntüleyicide aç · '+productName(row))+'"'+(busy?' disabled':'')+'>'+
       (publicPreview(row)?'<img src="'+esc(github.picture(row.cloud))+'" alt="" loading="lazy" referrerpolicy="no-referrer">':
         row.hasPoster?'<img data-poster="'+row.id+'" alt="" loading="lazy">':busy?'<span class="mesh-spin"></span>':icon('file-box'))+
-      (small?'':'<span class="mesh-badge">'+row.format+'</span>'+
+      (small?'':'<span class="mesh-badge">'+icon(row.cloud?'database':'hard-drive-download')+esc(locationLabel)+'</span>'+
+        (row.bundle?'<span class="set-badge">'+icon('layers-3')+row.bundle.count+' parça</span>':'')+
         (coverType(row)?'<span class="cover-caption">'+(photo?'Baskı fotoğrafı':'Baskı simülasyonu')+'</span>':'')+
         '<span class="preview-hover">'+icon('rotate-3d')+'</span>')+'</button>';
   }
@@ -217,14 +226,17 @@ const ModelArchive=(()=>{
     const busy=processing.has(row.id),q=quote(row),queued=jobs.has(row.id);
     const adminDelete=publisher?.admin&&row.cloud,removing=deletingKey&&row.cloudKey===deletingKey;
     const label=removing?'Siliniyor…':row.cloud?(row.remoteOnly?'GitHub':'GitHub ve cihaz'):queued?'Gönderiliyor…':row.cloudKey?'Yayın kontrolü gerekli':'Bu cihaz';
-    return '<article class="card archive-card" data-model="'+row.id+'"'+(removing?' inert aria-busy="true"':'')+'>'+preview(row)+
+    const formats=row.bundle?['ZIP',...row.bundle.formats]:[row.format];
+    return '<article class="card archive-card" data-model="'+row.id+'"'+(removing?' inert aria-busy="true"':'')+'>'+preview(row,false,label)+
       '<div class="archive-body">'+productHeading(row)+
-      '<p>'+bytes(row.size)+' · '+dateText(row.created)+'</p><p class="archive-location">'+label+'</p><p>'+detail(row,q)+'</p>'+
+      '<p>'+(row.bundle?row.bundle.files+' dosya · ':'')+bytes(row.size)+' · '+dateText(row.created)+'</p><p>'+detail(row,q)+'</p>'+
+      '<div class="archive-formats">'+formats.map(f=>'<span class="badge-'+esc(f)+'">'+esc(f)+'</span>').join('')+
+        action('open','arrow-right',row.parts||row.remoteOnly?'İncele':'Tekrar dene','inspect',busy)+'</div>'+
       '<div class="archive-stats">'+(busy?'Model inceleniyor…':row.remoteOnly?'<p>Ölçüler ve fiyat, model açıldığında hesaplanır.</p>':priceLine(q))+'</div>'+
-      '<div class="archive-actions">'+action('open',row.parts||row.remoteOnly?'rotate-3d':'refresh-cw',row.parts||row.remoteOnly?'Görüntüle':'Tekrar dene','border',busy)+
-      action('download','download','Dosyayı indir · '+row.name,'icon')+(row.remoteOnly||adminDelete?'':action('delete','trash-2','Cihazdan sil','icon',busy||queued))+'</div>'+
+      '<div class="archive-actions">'+
+      action(row.item?'list':'add',row.item?'check':'plus',row.item?'Listede · Gör':'Listeye ekle',row.item?'border':'primary',busy||(!row.remoteOnly&&!row.item&&!!q.error))+
+      action('download','download',(row.bundle?'ZIP’i indir · ':'Dosyayı indir · ')+row.name,'icon')+(row.remoteOnly||adminDelete?'':action('delete','trash-2','Cihazdan sil','icon',busy||queued))+'</div>'+
       (publisher&&!row.cloud&&row.parts&&!queued?action('publish','upload','GitHub’da yayınla','border',busy):'')+
-      action(row.item?'list':'add',row.item?'check':'plus',row.item?'Fiyat listesinde · Gör':'Fiyat listesine ekle',row.item?'border':'primary',busy||(!row.remoteOnly&&!row.item&&!!q.error))+
       (adminDelete?action('delete-cloud','trash-2',row.remoteOnly?'GitHub’dan sil':'Cihazdan ve GitHub’dan sil','danger',busy||queued||sending):'')+
       '</div></article>';
   }
@@ -258,7 +270,9 @@ const ModelArchive=(()=>{
     }else{
       list.replaceChildren();
       const f=$('archiveType').value,term=$('archiveSearch').value.trim().toLocaleLowerCase('tr');
-      const filtered=rows.filter(r=>(!f||r.format===f)&&[r.title||'',r.name].some(v=>v.toLocaleLowerCase('tr').includes(term)));
+      const filtered=rows.filter(r=>(!f||r.format===f||r.bundle?.formats.includes(f))&&
+        (!term||[r.title||'',r.name].some(v=>v.toLocaleLowerCase('tr').includes(term))||
+          r.parts?.some(p=>p.name?.toLocaleLowerCase('tr').includes(term))));
       set('archiveUsage',filtered.length+' model · '+bytes(filtered.reduce((n,r)=>n+r.size,0)));
       set('archiveBasis','Tahmini satış fiyatı · STL birimi varsayılan olarak mm');
       const visible=filtered.slice(0,limit);
@@ -313,7 +327,7 @@ const ModelArchive=(()=>{
       if(cloud)remote.delete(r.cloudKey);
       return {...r,cloud,title:cloud?cloud.title||'':r.title||''};
     });
-    for(const m of remote.values())rows.push({id:'gh-'+m.key,name:m.name,title:m.title||'',size:m.size,created:m.created,
+    for(const m of remote.values())rows.push({id:'gh-'+m.key,name:m.name,title:m.title||'',bundle:m.bundle||null,size:m.size,created:m.created,
       format:m.name.split('.').pop().toUpperCase(),cloudKey:m.key,cloud:m,remoteOnly:true});
     rows.reverse().sort((a,b)=>b.created-a.created);
     render();syncStatus();
@@ -334,7 +348,7 @@ const ModelArchive=(()=>{
     const selected=Array.from(files);
     if(!selected.length)return;
     const valid=selected.filter(validFile);
-    if(!valid.length){alertText('Boş olmayan STL veya 3MF dosyaları seçin.');return}
+    if(!valid.length){alertText('Boş olmayan STL, 3MF veya ZIP dosyaları seçin.');return}
     importing=true;
     const controller=new AbortController();
     $('archiveAdd').disabled=$('archiveDrop').disabled=true;
@@ -344,13 +358,14 @@ const ModelArchive=(()=>{
     progress.hidden=false;
     progress.innerHTML='<div class="mesh-spin"></div><span id="archiveStep"></span><button id="cancelImport">Durdur</button>';
     on('cancelImport',()=>controller.abort());
-    let ok=0,missed=selected.length-valid.length,failed=0,last='';
+    let ok=0,missed=selected.length-valid.length,failed=0,last='',notice='';
     try{
       for(const file of valid){
         if(controller.signal.aborted)break;
         set('archiveStep',(ok+failed+1)+' / '+valid.length+' · '+file.name);
         try{
-          const {warning}=await ingest(file,controller.signal);
+          const {warning,notice:info,data}=await ingest(file,controller.signal);
+          if(data.bundle?.extras&&info)notice=info;
           if(warning){last=warning;failed++}else ok++;
         }catch(e){if(!controller.signal.aborted){last=e.message;failed++}}
       }
@@ -360,7 +375,7 @@ const ModelArchive=(()=>{
       importing=false;
       await refresh();
       const info=[controller.signal.aborted?'İşlem durduruldu.':'',ok+' model hazır.',missed?missed+' geçersiz dosya atlandı.':'',failed?failed+' dosya işlenemedi. '+last:''].filter(Boolean).join(' ');
-      if(missed||failed||controller.signal.aborted)alertText(info);
+      if(missed||failed||controller.signal.aborted||notice)alertText(info+' '+notice);
       else if(!$('arsiv').hidden&&!$('modal').open)notify(info);
     }
   }
@@ -553,7 +568,7 @@ const ModelArchive=(()=>{
     $('githubPublishAll').disabled=sending;
     $('githubConnect').innerHTML=icon('lock-keyhole')+(connected?'Yayıncı çıkışı':'Yayıncı girişi');
     $('publisherNotice').hidden=!connected;
-    set('githubNote',sessionNote+(connected?'Yeni modeller herkese açık yayınlanır. Sekmeyi kapatmadan önce aktarımın bitmesini bekleyin.':
+    set('githubNote',sessionNote+(connected?'Yeni modeller herkese açık yayınlanır. Ek dosya içeren ZIP’ler için paylaşım onayı gerekir. Aktarım bitene kadar sekmeyi açık tutun.':
       'Yayınlanan modelleri herkes görebilir ve indirebilir. Giriş yapmadan yüklediğiniz dosyalar yalnızca bu cihazda kalır.'));
     if(typeof mode!=='undefined'&&mode==='model')set('sourceDesc',connected?'Yayıncı oturumu açık. Yeni modeller GitHub’da herkese açık yayınlanır.':'Yüklediğiniz modeller bu tarayıcıda kalır.');
   }
@@ -614,7 +629,7 @@ const ModelArchive=(()=>{
     const ctl=new AbortController();
     showDialog('GitHub yayıncı girişi',
       '<p><b>'+github.repo+'</b> · '+github.branch+'</p>'+
-      '<p class="note">Oturum açıkken yüklediğiniz STL ve 3MF dosyaları, adları ve seçtiğiniz baskı fotoğrafları dahil önizlemeleri herkese açık olur. Özel modelleri veya müşteri verilerini yayınlamayın.</p>'+
+      '<p class="note">Oturum açıkken yüklediğiniz modeller, adları ve önizlemeleri herkese açık olur. Yalnızca model içeren ZIP’ler otomatik yayınlanır. ZIP’i paylaşınca içindeki tüm dosyalar indirilebilir.</p>'+
       '<p class="hint">Yalnızca bu depoya erişen, Contents için Read and write izni olan kısa süreli bir fine-grained token kullanın. '+
       '<a class="github-link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub’da anahtar oluştur</a></p>'+
       '<label class="field inputs">GitHub erişim anahtarı<input id="githubToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>'+
@@ -653,7 +668,8 @@ const ModelArchive=(()=>{
     const names=selected.map(r=>'<li>'+esc((r.title?r.title+' · ':'')+r.name)+' · '+bytes(r.size)+'</li>').join('');
     showDialog('GitHub’da yayınla','<p>'+selected.length+' model ve önizlemeleri <b>'+github.repo+
       '</b> deposuna eklenecek. Herkes dosyaları görebilir ve indirebilir.</p><ul class="github-selection">'+names+
-      '</ul><p class="note">Özel dosyaları paylaşmayın. GitHub arşivinden silinen dosyalar Git geçmişinde kalabilir.</p>'+
+      '</ul>'+(selected.some(r=>r.bundle)?'<p class="note">ZIP dosyasının tamamı, model dışındaki ekler de dahil olmak üzere herkese açılır. İçeriği kontrol edin.</p>':'')+
+      '<p class="note">Özel dosyaları paylaşmayın. GitHub arşivinden silinen dosyalar Git geçmişinde kalabilir.</p>'+
       '<div class="buttons"><button class="btn border" id="githubBack">Vazgeç</button><button class="btn primary" id="githubYes">Herkese açık yayınla</button></div>');
     on('githubBack',closeDialog);
     on('githubYes',()=>{closeDialog();if(publisher===current)enqueue(selected)});
@@ -685,7 +701,7 @@ const ModelArchive=(()=>{
         }
         const poster=row.hasPoster?await read('posters',id):null;
         if(current!==publisher)return;
-        const next=await current.upload({key:row.cloudKey,name:row.name,title:row.title,cover:row.cover,size:row.size,created:row.created},file,poster,(n,count,step)=>{
+        const next=await current.upload({key:row.cloudKey,name:row.name,title:row.title,cover:row.cover,bundle:row.bundle,size:row.size,created:row.created},file,poster,(n,count,step)=>{
           if(current!==publisher)return;
           progress=row.name+' · '+(step==='dizin'?'Dizin kaydediliyor…':n+' / '+count+' parça')+' · Sırada '+(jobs.size-1);
           syncStatus();

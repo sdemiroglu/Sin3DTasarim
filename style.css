@@ -648,3 +648,75 @@ dialog.large:has(.photo-editor){width:min(880px,94vw)}
  .github-summary h2{font-size:15px}
  .github-panel p{font-size:12px}
 }
+
+/* 3D Model Merkezi ile uyumlu arşiv ve set görüntüleyicisi. */
+#archiveDrop{
+ flex-direction:column;text-align:center;gap:12px;min-height:238px;padding:25px 15px;
+ background:#141e2d;color:#f1f6fc;border:1px dashed #3b506b
+}
+#archiveDrop:hover,#archiveDrop.drag{background:#182a3b;border-color:#48d9bb}
+#archiveDrop .archive-upload-icon{background:#103b3d;color:#68e7cb;border:none;border-radius:16px;font-size:21px}
+#archiveDrop strong{font-size:18px;line-height:1.4}
+#archiveDrop small{margin:6px auto 0;max-width:430px;color:#b5c4d7;line-height:1.5}
+#archiveDrop .set-upload{display:inline-flex;align-items:center;gap:8px;padding:11px 19px;border-radius:10px;background:#68e4c9;color:#0d302b;font-size:14px;font-weight:660}
+.archive-card.card{background:#141e2d;color:#f1f6ff;border:1px solid #2a394d;box-shadow:0 5px 13px #101c3212}
+.archive-card .archive-preview,.mesh-stage,.cover-display,.archive-row .archive-preview{
+ background:radial-gradient(ellipse at 52% 47%,#24344b 0%,#131f30 61%,#0e1624 100%)
+}
+.archive-preview.print-photo{background:#111b2b}
+.archive-card .archive-preview{height:196px}
+.archive-card .archive-preview img{width:100%;height:92%;inset:4% 0}
+.archive-card .archive-preview.print-photo img{height:100%;inset:0}
+.archive-preview .mesh-badge,.set-badge,.mesh-stage .mesh-badge,.archive-card .cover-caption,.archive-card .preview-hover{
+ display:inline-flex;align-items:center;gap:5px;letter-spacing:0;font-size:10.5px;font-weight:540;
+ background:#0b1524db;color:#dbe6f5;border:1px solid #bdd6f526;box-shadow:none;border-radius:7px;padding:5px 8px;line-height:1.2
+}
+.set-badge{position:absolute;top:10px;right:10px;color:#89f0da}
+.archive-card .cover-caption{bottom:9px;color:#bdccdf}
+.archive-card .preview-hover{font-size:15px;color:#6ee6ce;padding:5px}
+.archive-card .archive-body{padding:14px 16px 16px;gap:6px}
+.archive-card .archive-body p,.archive-card .archive-price span,.archive-card .archive-price small{color:#b5c4d7}
+.archive-card .product-title{color:#f0f6ff}
+.archive-card .product-title .ico{color:#6be4c9;background:#1c3041}
+.archive-card .product-title.untitled,.archive-card .product-title:hover{color:#77e6ce}
+.archive-formats{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:2px}
+.archive-formats>span{border-radius:5px;padding:5px 8px;font-size:11px;font-weight:650;letter-spacing:.02em;color:#a7cfff;background:#1d3558}
+.archive-formats .badge-3MF{color:#d3b6fc;background:#352847}
+.archive-formats .badge-ZIP{color:#fbd69d;background:#433323}
+.archive-formats .inspect{flex-direction:row-reverse;font-size:13px;margin-left:auto;min-height:35px;color:#6ee6cd;padding:2px;gap:6px}
+.archive-formats .inspect:hover{text-decoration:underline}
+.archive-card .archive-stats{border-color:#2b3a4e;top:0;margin-bottom:0;padding:12px 0 9px}
+.archive-card .archive-price strong{color:#f6f9ff}
+.archive-card .archive-problem{color:#ffc493}
+.archive-card .btn.primary{background:#68e4c9;color:#0b312b;box-shadow:none}
+.archive-card .btn.primary:hover:not(:disabled){background:#97f2de}
+.archive-card .btn.border,.archive-card .iconbtn{background:#1e2b40;border:1px solid #31425b;color:#dbe7fa;box-shadow:none}
+.archive-card .btn.border:hover:not(:disabled),.archive-card .iconbtn:hover{color:#85ecd6;background:#243957}
+.archive-card [data-archive=delete-cloud]{color:#ffb4b2;background:#38222d}
+.archive-card [data-archive=delete-cloud]:hover:not(:disabled){color:#ffe8ea;background:#662935}
+.archive-card .archive-actions [data-archive=delete]:hover{background:#4a2530;color:#ffd0d4}
+.mesh-stage{border-color:#31425b}
+.mesh-stage:before{background:radial-gradient(ellipse closest-side,#070e1d99,transparent)}
+.mesh-tools{background:#0e1624da;border-color:#41536d}
+.mesh-tools button{color:#f4f8ff}
+.mesh-tools button:hover{color:#69e5c8}
+.zip-controls,.zip-pages{display:flex;gap:5px;align-items:center;justify-content:center}
+.zip-controls{background:#edf2f8;padding:4px;border-radius:10px;margin:8px 0}
+.zip-controls button{flex:1;min-height:34px;line-height:1.25;color:#475b76;border-radius:7px;font-size:12px;padding:4px}
+.zip-controls button[aria-pressed=true]{color:#09614f;background:#fff;box-shadow:0 1px 4px #0a45501c}
+.zip-parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0 14px}
+.zip-parts button{min-width:0;color:#ecf5ff;background:#141e2d;border-radius:10px;border:2px solid transparent;padding:4px 4px 7px;font-size:11.5px}
+.zip-parts canvas{display:block;width:100%;height:auto;aspect-ratio:3/2}
+.zip-parts span,.zip-parts small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zip-parts small{margin-top:4px;font-size:10px;color:#a2bad7}
+.zip-parts button[aria-pressed=true]{border-color:#23c6a4;box-shadow:0 0 0 2px #51e9cc49}
+.zip-parts button:hover{background:#22364e}
+.zip-pages{color:#566b87;font-size:12px;gap:12px;margin:-6px 0 10px}
+.zip-pages button{display:grid;place-items:center;padding:7px;background:var(--soft);border-radius:8px;color:var(--blue)}
+@media(max-width:640px){
+ #archiveDrop{min-height:204px;gap:9px;padding-block:18px}
+ #archiveDrop strong{font-size:16px}
+ .archive-card .archive-preview{height:224px}
+ .zip-parts{gap:4px}
+ .zip-controls button{font-size:11px}
+}

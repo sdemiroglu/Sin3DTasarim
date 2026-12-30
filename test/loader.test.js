@@ -81,11 +81,11 @@ test('İşçi Blob kaynağını okuyup geometriyi döndürür ve orijinal dosyay
     terminate(){this.thread?.terminate()}
   }
   const env=environment(ModelWorker,{URL:{createObjectURL(blob){source=blob;return 'blob:test'},revokeObjectURL(){}}});
-  for(const [i,format] of ['STL','3MF'].entries()){
-    const blob=new Blob([files[i]]);
+  for(const [i,format] of ['STL','3MF','ZIP'].entries()){
+    const input=i===2?require('./zip-fixture.js').mixed():files[i],blob=new Blob([input]);
     const result=await env.modelWorker(blob,format,new AbortController().signal);
     assert.equal(result.format,format);assert.equal(result.parts.length,i+1);
-    assert.ok(Buffer.from(await blob.arrayBuffer()).equals(files[i]));
+    assert.ok(Buffer.from(await blob.arrayBuffer()).equals(input));
   }
-  assert.equal(started,2);assert.equal(vm.runInContext('threadUnavailable',env),false);
+  assert.equal(started,3);assert.equal(vm.runInContext('threadUnavailable',env),false);
 });

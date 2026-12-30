@@ -82,44 +82,54 @@ function createMeshParser({inflateSync,SaxesParser}){
     }
     return out.join('/').toLowerCase();
   }
-  // Sadece başvurulan .model ve kök ilişki kayıtlarını aç. G-code, görsel ve eklere dokunma.
-  function archive(data){
+  // ZIP setlerinde yalnızca STL/3MF, 3MF içinde yalnızca gerekli XML kayıtlarını oku.
+  function archive(data,bundle=false,budget={used:0}){
     const v=new DataView(data.buffer,data.byteOffset,data.length);
     const u16=i=>v.getUint16(i,true),u32=i=>v.getUint32(i,true);
     const end=data.length-22,utf=new TextDecoder(),entries=new Map();
-    let e=end,used=0;
+    let e=end,extras=0;
     for(;e>=Math.max(0,end-65535);e--)if(u32(e)===0x06054b50&&e+u16(e+20)===end)break;
-    check(e>=Math.max(0,end-65535),'3MF arşivi açılamadı. ZIP tabanlı bir 3MF model dosyası seçin.');
+    check(e>=Math.max(0,end-65535),bundle?'ZIP arşivi açılamadı. Dosyayı yeniden sıkıştırın.':'3MF arşivi açılamadı. ZIP tabanlı bir 3MF model dosyası seçin.');
     const n=u16(e+10);let pos=u32(e+16);
-    check(!u16(e+4)&&!u16(e+6)&&n<=10000&&pos+u32(e+12)<=e,'Bölünmüş veya çok büyük ZIP arşivi desteklenmiyor.');
+    check(!u16(e+4)&&!u16(e+6)&&u16(e+8)===n&&n<=10000&&pos+u32(e+12)<=e,'Bölünmüş veya çok büyük ZIP arşivi desteklenmiyor.');
+    const directory=pos;
     for(let i=0;i<n;i++){
       check(pos+46<=e&&u32(pos)===0x02014b50);
-      const len=u16(pos+28),name=utf.decode(data.subarray(pos+46,pos+46+len));
-      if(/\.model$|(?:^|\/)_rels\/\.rels$/i.test(name)){
-        const key=pathFor(name);
-        check(!entries.has(key),'3MF içinde aynı isimde iki model kaydı var.');
+      const len=u16(pos+28),next=pos+46+len+u16(pos+30)+u16(pos+32);
+      check(next<=e);
+      const name=utf.decode(data.subarray(pos+46,pos+46+len)).replace(/\\/g,'/');
+      if(bundle){
+        check(!/^\/|^[a-z]:|[\x00-\x1f]|(?:^|\/)\.\.(?:\/|$)/i.test(name),'ZIP içinde geçersiz dosya yolu var.');
+        check(!(u16(pos+8)&1),'Şifreli ZIP açılamıyor. Şifresiz bir arşiv seçin.');
+      }
+      const model=bundle?/\.(stl|3mf)$/i.test(name)&&!/(?:^|\/)(?:__MACOSX\/|\._)/i.test(name):
+        /\.model$|(?:^|\/)_rels\/\.rels$/i.test(name);
+      if(model){
+        const key=bundle?name:pathFor(name);
+        check(!entries.has(key),bundle?'ZIP içinde aynı yolda iki dosya var.':'3MF içinde aynı isimde iki model kaydı var.');
         entries.set(key,{offset:u32(pos+42),compressed:u32(pos+20),length:u32(pos+24),
           flags:u16(pos+8),method:u16(pos+10),crc:u32(pos+16)});
-      }
-      pos+=46+len+u16(pos+30)+u16(pos+32);
+      }else if(bundle&&(!name.endsWith('/')||u32(pos+24)>0))extras++;
+      pos=next;
     }
     function get(key){
       const part=entries.get(key);
       check(part,'3MF içindeki bir model bileşeni eksik.');
       const {offset:o,length,compressed,method,flags}=part;
-      check(!(flags&1)&&(method===0||method===8),'Şifreli veya farklı sıkıştırma kullanan 3MF desteklenmiyor.');
-      check(o+30<=e&&u32(o)===0x04034b50&&u16(o+8)===method);
+      check(!(flags&1)&&(method===0||method===8),'Şifresiz ve standart ZIP sıkıştırması (Deflate veya Store) kullanın.');
+      check(o+30<=directory&&u32(o)===0x04034b50&&u16(o+8)===method&&!(u16(o+6)&1));
       const from=o+30+u16(o+26)+u16(o+28);
-      check(from+compressed<=e);
-      used+=length;
-      check(length>0&&compressed>0&&(method!==0||compressed===length),'3MF kayıt uzunluğu geçersiz.');
-      check(used<=xmlBudget,'3MF içeriği bu cihazda güvenle açılamayacak kadar büyük. Modeli daha az parçayla dışa aktarın.');
+      check(from+compressed<=directory);
+      if(bundle)check(utf.decode(data.subarray(o+30,o+30+u16(o+26))).replace(/\\/g,'/')===key);
+      budget.used+=length;
+      check(length>0&&compressed>0&&(method!==0||compressed===length),'Arşivdeki kayıt uzunluğu geçersiz.');
+      check(budget.used<=xmlBudget,'Açılan içerik cihaz belleği için çok büyük. Modeli daha az parçayla dışa aktarın.');
       const raw=data.subarray(from,from+compressed);
       const content=method===0?raw:inflateSync(raw,{out:new Uint8Array(length+1)});
-      check(content.length===length&&crc(content)===part.crc,'3MF arşivi bozuk. Modeli yeniden dışa aktarın.');
+      check(content.length===length&&crc(content)===part.crc,(bundle?'ZIP':'3MF')+' arşivi bozuk. Modeli yeniden dışa aktarın.');
       return content;
     }
-    return {entries,get};
+    return {entries,get,extras};
   }
   function parseXml(data,start,finish=()=>{}){
     const parser=new SaxesParser(),stack=[];
@@ -152,8 +162,8 @@ function createMeshParser({inflateSync,SaxesParser}){
     }
     return m;
   }
-  function read3mf(data){
-    const {get,entries}=archive(data),docs=new Map();
+  function read3mf(data,budget){
+    const {get,entries}=archive(data,false,budget),docs=new Map();
     let main='',faces=0,points=0,objects=0,references=0;
     if(entries.has('_rels/.rels'))parseXml(get('_rels/.rels'),(key,a)=>{
       if(key==='relationship'&&/\/3dmodel$/i.test(a.Type||'')){
@@ -233,6 +243,7 @@ function createMeshParser({inflateSync,SaxesParser}){
       if(part.solids.length)parts.push(part);
     }
     check(parts.length,empty);
+    for(const [i,part] of parts.entries())for(const s of part.solids)s.tone=i+1;
     return {format:'3MF',unit:root.unit,parts,skipped};
   }
 
@@ -296,11 +307,41 @@ function createMeshParser({inflateSync,SaxesParser}){
     }
     return {tri,origin,lo,hi,volume:Math.abs(volume6)/6,area:area2/2,open,flipped,degenerate};
   }
+  function readSet(data){
+    const budget={used:0},parts=[],{entries,get,extras}=archive(data,true,budget);
+    check(entries.size,'ZIP içinde STL veya 3MF dosyası bulunamadı. Alt klasörler de tarandı.');
+    check(entries.size<=MAX_ITEMS,tooLarge);
+    let faces=0,skipped=0;
+    const formats=new Set();
+    for(const path of entries.keys()){
+      const type=path.split('.').pop().toUpperCase();
+      formats.add(type);
+      try{
+        const bytes=get(path);
+        const parsed=type==='3MF'?read3mf(bytes,budget):parse(bytes,'STL');
+        skipped+=parsed.skipped;
+        for(const [i,part] of parsed.parts.entries()){
+          check(parts.length<MAX_ITEMS,tooLarge);
+          const label=path.replace(/\.(stl|3mf)$/i,'');
+          const name=(label+(parsed.parts.length>1?' · '+(part.name||'Parça '+(i+1)):'')).slice(0,240);
+          for(const solid of part.solids){
+            faces+=solid.tri.length/9;check(faces<=expandedBudget,tooLarge);
+            solid.group=parts.length;
+          }
+          parts.push({name,source:path.slice(0,512),type,solids:part.solids});
+        }
+      }catch(err){
+        throw new ModelError(path.slice(0,140)+' · '+(err instanceof ModelError?err.message:'Dosya açılamadı. ZIP içeriğini kontrol edin.'));
+      }
+    }
+    return {format:'ZIP',unit:'millimeter',parts,skipped,bundle:{files:entries.size,count:parts.length,formats:[...formats],extras}};
+  }
   function parse(data,format){
     if(data instanceof ArrayBuffer)data=new Uint8Array(data);
     check(data instanceof Uint8Array&&data.length,'Boş olmayan bir model seçin.');
+    if(format==='ZIP')return readSet(data);
     if(format==='3MF')return read3mf(data);
-    check(format==='STL','STL veya 3MF dosyası seçin.');
+    check(format==='STL','STL, 3MF veya ZIP dosyası seçin.');
     const {xyz,view,count}=stl(data);
     return {format:'STL',unit:'millimeter',skipped:0,parts:[{name:'',solids:[analyze(xyz,null,identity,view,count)]}]};
   }
@@ -308,6 +349,7 @@ function createMeshParser({inflateSync,SaxesParser}){
     try{return {result:parse(bytes,format)}}
     catch(e){
       if(e instanceof ModelError)return {error:e.message};
+      if(format==='ZIP')return {error:'ZIP arşivi okunamadı. Şifresiz bir arşiv seçin ve model dosyalarını kontrol edin.'};
       if(e instanceof RangeError)return {error:'Model verisi eksik veya cihaz belleği yetersiz. Daha küçük bir modelle tekrar deneyin.'};
       return {error:format==='3MF'?'3MF arşivi veya model kaydı geçersiz. Geometri içeren bir 3MF dosyası seçin.':'STL verisi okunamadı. Dosyayı ASCII ya da ikili STL olarak yeniden kaydedin.'};
     }

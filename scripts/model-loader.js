@@ -1,4 +1,4 @@
-// STL / 3MF yükleme için ağ erişimi gerekmez. Birincil ve yedek yol aynı ayrıştırıcıyı çalıştırır.
+// STL / 3MF / ZIP yükleme için ağ erişimi gerekmez. Birincil ve yedek yol aynı ayrıştırıcıyı çalıştırır.
 let meshDirectEngine=null,threadUnavailable=false;
 const cancelMeshMessage='İşlem iptal edildi.';
 function meshThreadEntry(){

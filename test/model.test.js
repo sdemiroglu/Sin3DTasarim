@@ -1,6 +1,6 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict');
-const {deflateRawSync}=require('node:zlib'),{readFileSync}=require('node:fs');
+const {zip}=require('./zip-fixture.js'),{readFileSync}=require('node:fs');
 const M=require('../assets/model/mesh.js'),G=require('../geometry.js');
 const V=[[0,0,0],[10,0,0],[10,10,0],[0,10,0],[0,0,10],[10,0,10],[10,10,10],[0,10,10]];
 const F=[[0,2,1],[0,3,2],[4,5,6],[4,6,7],[0,1,5],[0,5,4],[1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,0,4],[3,4,7]];
@@ -13,23 +13,6 @@ function binary(){
   buf.write('solid binary');buf.writeUInt32LE(F.length,80);
   for(const [i,tri] of F.entries())for(const [j,x] of tri.flatMap(k=>V[k]).entries())buf.writeFloatLE(x,96+50*i+4*j);
   return buf;
-}
-function zip(entries,store=false){
-  const locals=[],central=[];let offset=0,cs=0;
-  for(const [file,text] of Object.entries(entries)){
-    const raw=Buffer.from(text),data=store?raw:deflateRawSync(raw),name=Buffer.from(file);
-    let crc=-1;
-    for(const byte of raw){crc^=byte;for(let j=0;j<8;j++)crc=(crc&1)?0xedb88320^(crc>>>1):crc>>>1}
-    crc=(crc^-1)>>>0;
-    const h=Buffer.alloc(30),dir=Buffer.alloc(46);
-    h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt16LE(store?0:8,8);h.writeUInt32LE(crc,14);
-    h.writeUInt32LE(data.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(name.length,26);
-    dir.writeUInt32LE(0x02014b50);h.copy(dir,6,4,30);dir.writeUInt32LE(offset,42);
-    locals.push(h,name,data);central.push(dir,name);offset+=30+name.length+data.length;cs+=46+name.length;
-  }
-  const e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50);e.writeUInt16LE(central.length/2,8);e.writeUInt16LE(central.length/2,10);
-  e.writeUInt32LE(cs,12);e.writeUInt32LE(offset,16);
-  return Buffer.concat([...locals,...central,e]);
 }
 const cube='<object id="1" name="Küp"><mesh><vertices>'+V.map(([x,y,z])=>'<vertex x="'+x+'" y="'+y+'" z="'+z+'"/>').join('')+'</vertices><triangles>'+F.map(([a,b,c])=>'<triangle v1="'+a+'" v2="'+b+'" v3="'+c+'"/>').join('')+'</triangles></mesh></object>';
 const model=(objects,items='<item objectid="1"/>',unit='millimeter')=>'<model unit="'+unit+'"><resources>'+objects+'</resources><build>'+items+'</build></model>';
@@ -108,3 +91,41 @@ test('Örnek dişlinin STL ve 3MF hacimleri uyumludur',()=>{
   assert.ok(two.r.weight>one.r.weight);
 });
 
+
+test('ZIP · alt klasör, karışık biçimler, çok öğeli 3MF ve tek set hacmi',()=>{
+  const items='<item objectid="1"/><item objectid="1" transform="1 0 0 0 1 0 0 0 1 12 0 0"/>';
+  const input=zip({'Alt/Büyük.STL':binary(),'set.3mf':zip({'3D/3dmodel.model':model(cube,items)}),
+    'readme.txt':'data','__MACOSX/._bad.stl':'skip'});
+  const {parts,bundle}=M.parse(input,'ZIP');
+  assert.deepEqual(bundle,{files:2,count:3,formats:['STL','3MF'],extras:2});
+  assert.equal(parts[0].source,'Alt/Büyük.STL');
+  assert.equal(parts[2].type,'3MF');
+  const solids=parts.flatMap(p=>p.solids),bounds=G.bounds(solids);
+  assert.equal(G.estimate(solids,bounds,settings).volume,3);
+  const original=solids.map(s=>s.origin.slice());
+  const viewer=new Function('TSGeometry',readFileSync(__dirname+'/../viewer.js','utf8')+';return MeshView')(G);
+  const scene=viewer.stage(solids,bounds);
+  assert.equal(new Set(scene.solids.map(s=>s.group)).size,3);
+  assert.equal(new Set(scene.solids.map(s=>s.origin.join())).size,3);
+  assert.equal(scene.solids[0].tri,solids[0].tri);
+  assert.deepEqual(solids.map(s=>s.origin),original);
+  assert.equal(viewer.stage(solids,bounds,false).solids,solids);
+  assert.equal(G.estimate(scene.solids,scene.bounds,settings).volume,3);
+});
+test('ZIP · sıkıştırmasız STL, 3MF birimi, farklı dizinlerde aynı ad',()=>{
+  const buf=zip({'A/sol.stl':ascii(),'B/sol.stl':binary(),
+    'C.3MF':zip({'3D/3dmodel.model':model(cube,undefined,'centimeter')})},true);
+  assert.equal(measure(buf,'ZIP').r.volume,1002);
+  assert.deepEqual(M.parse(buf,'ZIP').parts.map(p=>p.name),['A/sol','B/sol','C']);
+});
+test('ZIP · bozuk parça, hatalı yol, şifre, bozuk CRC ve modelsiz arşiv reddedilir',()=>{
+  const error=buf=>M.read(buf,'ZIP').error;
+  assert.match(error(zip({'file.txt':'test','other.zip':zip({'1.stl':ascii()})})),/STL veya 3MF/);
+  assert.match(error(zip({'../to.stl':binary()})),/geçersiz/);
+  assert.match(error(zip({'good.stl':binary(),'alt/kirik.3mf':'broken'})),/alt\/kirik.3mf/);
+  const buf=zip({'test.stl':binary()},true);
+  const offset=buf.indexOf(Buffer.from([80,75,1,2]));
+  buf.writeUInt16LE(1,offset+8);assert.match(error(buf),/Şifreli/);
+  buf.writeUInt16LE(0,offset+8);buf[55]^=1;
+  assert.match(error(buf),/test.stl.*bozuk/);
+});

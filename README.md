@@ -1,6 +1,6 @@
-# Tai_Soft 3D Baskı Hesaplayıcı v1.5.0
+# Tai_Soft 3D Baskı Hesaplayıcı v1.6.0
 
-**STL veya 3MF yükleyin, bir fotoğraftan ölçüm yapın ya da dilimleyici özetini okutun.** FDM/FFF baskılara yönelik Türkçe uygulama, dosyalarınızı cihazınızda işler ve baskı maliyetinizi hesaplar. PDF teklif ve yedek oluşturabilir. Mağaza kontrolü için API anahtarı gerekmez.
+**STL, 3MF veya çok parçalı bir ZIP yükleyin, bir fotoğraftan ölçüm yapın ya da dilimleyici özetini okutun.** FDM/FFF baskılara yönelik Türkçe uygulama, dosyalarınızı cihazınızda işler ve baskı maliyetinizi hesaplar. PDF teklif ve yedek oluşturabilir. Mağaza kontrolü için API anahtarı gerekmez.
 
 ## Hızlı başlangıç
 
@@ -8,22 +8,22 @@
 - **Günlük fiyat takibi, Android ve iPhone için** aşağıdaki GitHub Pages kurulumunu tamamlayıp HTTPS adresini açın.
 - **Önceki sürümden geçerken** önce Ayarlar → Yedekle ile teklif ve ayarlarınızı indirin. Aynı site adresinde ve tarayıcıda eski kayıtlar okunur. Adres veya cihaz değiştiyse Ayarlar → İçe aktar ile yedeği yükleyin. Eski örnek birim fiyatları otomatik takibe geçer. Farklı kaydedilen alış fiyatları korunur. Kaydedilmiş teklifler, oluşturuldukları fiyatı kullanmaya devam eder.
 
-## v1.5.0 · Herkese açık GitHub arşivi
+## v1.6.0 · Herkese açık GitHub arşivi
 
 **Hedef site** [Sin3DTasarim](https://sdemiroglu.github.io/Sin3DTasarim/). **Depo** [sdemiroglu/Sin3DTasarim](https://github.com/sdemiroglu/Sin3DTasarim). Site kodu ve model dosyaları ayrı dallardadır.
 
 ### Farklı bir cihazdan görüntüleme
 
-1. Yayınlanmış v1.5.0 sitesini açıp **STL/3MF Arşivi** bölümüne geçin. Modelleri görmek için GitHub hesabı veya anahtar gerekmez.
+1. Yayınlanmış v1.6.0 sitesini açıp **STL/3MF Arşivi** bölümüne geçin. Modelleri görmek için GitHub hesabı veya anahtar gerekmez.
 2. **GitHub** etiketi uzak kayıtları, **GitHub ve cihaz** her iki yerdeki modelleri, **Bu cihaz** yalnızca yerel kayıtları gösterir. Yeni yayınlar için **Yenile** düğmesini kullanın. İnternet bağlantısı gerekir.
-3. Genel arşiv önce ürün kartlarını ve önizlemeleri getirir. **Görüntüle** veya **Fiyat listesine ekle** ile asıl dosya indirilir, doğrulanır ve cihazda işlenir. Bir cihazda kullanılan fiyatlar, müşteri kayıtları, teklifler ve ayarlar diğer cihazlara gönderilmez.
+3. Genel arşiv önce ürün kartlarını ve önizlemeleri getirir. **İncele** veya **Listeye ekle** ile asıl dosya indirilir, doğrulanır ve cihazda işlenir. Bir cihazda kullanılan fiyatlar, müşteri kayıtları, teklifler ve ayarlar diğer cihazlara gönderilmez.
 4. Giriş yapmayan ziyaretçiler kendi modellerini yerel olarak kullanabilir. Bunlar otomatik olarak herkese açılmaz.
 
 ### Yayıncı için kurulum
 
 1. Aşağıdaki **GitHub Pages ve otomatik güncelleme** bölümüne göre uygulamayı mevcut depo kökünde güncelleyin. Depo herkese açık ve en az bir kayda sahip olmalıdır. Özel depolardaki dosyalar herkese açık arşivde görüntülenemez. Bu uygulama deponun görünürlüğünü değiştirmez.
 2. [GitHub’da kısa süreli bir fine-grained token oluşturun](https://github.com/settings/personal-access-tokens/new). GitHub hesabının bu depoya yazma izni olmalıdır. **Resource owner** için `sdemiroglu`, **Only select repositories** için yalnızca `Sin3DTasarim`, **Repository permissions → Contents** için **Read and write** seçin. Anahtara ek Administration veya iş akışı izni vermeyin. Bu yetki depo içeriğine yazabilir. Anahtarı sohbet, e-posta, URL, dosya ve kaynak kodunda paylaşmayın.
-3. Kendi güvendiğiniz uygulama kopyasında **STL/3MF Arşivi → Yayıncı girişi** ile anahtarı girin. **Yayınlamayı aç** düğmesi, açık oturumda arşivden veya hesaplayıcıdan yüklediğiniz ve geometri kontrolünden geçen yeni modelleri otomatik olarak yayınlar. Ürün adı, dosya adı, içerik, tarih ve varsa önizleme veya baskı fotoğrafı herkese açılır. 3MF dosyalarında proje ve yazıcı bilgileri bulunabilir. Sadece paylaşma hakkınız olan herkese açık dosyaları seçin.
+3. Kendi güvendiğiniz uygulama kopyasında **STL/3MF Arşivi → Yayıncı girişi** ile anahtarı girin. **Yayınlamayı aç** düğmesi, açık oturumda arşivden veya hesaplayıcıdan yüklediğiniz ve geometri kontrolünden geçen yeni modelleri otomatik olarak yayınlar. Model dışı ekler içeren ZIP dosyaları için ayrıca onay istenir. Ürün adı, dosya adı, içerik, tarih ve varsa önizleme veya baskı fotoğrafı herkese açılır. 3MF dosyalarında proje ve yazıcı bilgileri bulunabilir. Sadece paylaşma hakkınız olan herkese açık dosyaları seçin.
 4. Eski arşiv için ilk dosyaların bulunduğu cihazda, eski tarayıcı profilinde ve aynı site adresinde güncellenmiş uygulamayı açın. Bir modelin kartından **GitHub’da yayınla** veya **Yerel modelleri yayınla** düğmesini kullanın. İsimleri gözden geçirip onaylayın. Eski yerel HTML ile site adresi farklı depolama alanları kullanabilir. Gerekirse eski kopyadan dosyaları indirip yeni uygulamada seçin.
 5. Sekmeyi açık tutun. Yayın tamamlandığında kartta **GitHub ve cihaz** görünür. Başka bir cihazda arşivi yenileyip açarak sonucu kontrol edin. İşiniz bitince **Yayıncı çıkışı** düğmesine basın. Bu işlem aynı site ve tarayıcı profilindeki yayıncı kaydını siler. Modeller ve fiyat listesi korunur. Anahtar açığa çıkarsa hemen GitHub’dan iptal edin.
 
@@ -52,10 +52,22 @@
 
 1. Üst menüde **STL/3MF Arşivi**’ni açın. **Model yükle** ile bir veya daha fazla dosya seçin ya da dosyaları bırakma alanına sürükleyin. Hesaplayıcıdan seçtiğiniz veya bıraktığınız modeller de otomatik arşivlenir. Birden fazla dosya seçildiğinde arşiv açılır. Örnek model arşive eklenmez.
 2. Kartlarda modelden üretilen önizleme, ölçüler, tahmini filament miktarı, süre ve satış fiyatı bulunur. İlk hesapta Ayarlar’daki malzeme ve giderler, %15 doluluk, 1,2 mm duvar, %100 ölçek ve sıfır destek kullanılır. STL birimi başlangıçta milimetredir. 3MF için dosyadaki birim kullanılır.
-3. Önizlemeye veya **Görüntüle** düğmesine basın. Döndürme, yakınlaştırma, birim, ölçek ve parça seçimi burada bulunur. **Listeye ekle** ile düzenlediğiniz baskı ayarlarını kaydedin. Karttaki **Fiyat listesine ekle** varsayılan ayarları kullanır.
+3. Önizlemeye veya **İncele** düğmesine basın. Döndürme, yakınlaştırma, birim, ölçek ve parça seçimi burada bulunur. **Listeye ekle** ile düzenlediğiniz baskı ayarlarını kaydedin. Karttaki **Listeye ekle** varsayılan ayarları kullanır.
 4. **3D Fiyat Listesi** bölümünde modellerin adedini değiştirin. Her satır ayrı bir baskı işidir. Hazırlık gideri satır başına bir kez uygulanır. Otomatik fiyatlar kayıtlı güncel katalogdan, elle girilen fiyatlar satır ayarından alınır. Fiyat listesi teklif değildir. Giderler ve otomatik fiyatlar değiştikçe yeniden hesaplanır.
 5. **Ayarla** ile değişiklik yapıp **Listeyi güncelle** düğmesine basın. **Hesaba aktar** seçili modelin adını, adedini, malzemesini, tahmini ağırlığını ve süresini hesaplayıcıya aktarır. Kaydedilmemiş bir hesabınız varsa değiştirmeden önce onay istenir. Hesaplayıcıda maliyetleri inceleyip teklif oluşturabilirsiniz. Hesaplayıcıdan model yükleyip **Listeye ekle** düğmesine basarsanız o hesap için değiştirdiğiniz gider ve marj değerleri ilgili satırda korunur.
 6. **Listeden çıkar** yalnızca fiyat satırını kaldırır. Dosya arşivde kalır. Model kartındaki indirme düğmesi özgün dosyayı verir. Çöp kutusu onaydan sonra dosyanın cihazdaki kopyasını, yerel önizlemeyi ve fiyat satırını siler. Önceden kaydedilen teklifler korunur.
+
+### ZIP ile çok parçalı ürün ekleme
+
+1. Aynı ürünün STL ve 3MF dosyalarını tek bir **şifresiz ZIP** içine koyun. Alt klasörler korunur. STL dosyalarını milimetre cinsinden hazırlayın. 3MF ölçüleri dosyadaki birime göre dönüştürülür.
+2. **STL/3MF Arşivi → Dosya seç** ile ZIP’i açın veya arşiv alanına bırakın. Her ZIP için tek ürün kartı oluşur. Bir 3MF birden fazla baskı öğesi içeriyorsa parça sayısı dosya sayısından fazla olabilir.
+3. **İncele** ile seti döndürün. **Yan yana** görünümü, aynı noktada başlayan parçaları birbirinden ayırır. **Özgün konum** dosyadaki koordinatları gösterir. Montajı program kendiliğinden oluşturmaz. Görünüm seçimi dosyayı, ölçüleri ve tutarı değiştirmez.
+4. Alttaki küçük görsellerden veya açılır listeden bir parça seçin. Dörtten fazla parça varsa oklarla ilerleyin. **Tüm set** ile set fiyatına dönün. **Listeye ekle** veya **Listeyi güncelle** seçili parça ya da set için tek bir fiyat satırı kaydeder. Setin tüm parçaları için ortak filament ve baskı ayarları kullanılır.
+5. Karttaki indirme düğmesi özgün ZIP’i verir. Ortak arşive gönderdiğinizde ZIP’in tüm içeriği herkes tarafından indirilebilir. Yayıncı oturumu açıksa yalnızca model içeren ZIP otomatik paylaşılır. Ek dosyalar varsa önce içeriği kontrol edip **GitHub’da yayınla** ile onaylayın.
+
+Standart sıkıştırma (Deflate) ve sıkıştırmasız ZIP (Store) desteklenir. İç içe ZIP dosyaları ayrıca açılmaz. Standart 3MF paketleri doğrudan işlenir. Bölünmüş, şifreli veya ZIP64 gerektiren arşivleri kullanmayın. Bir model dosyası okunamazsa set kaydedilmez. Geometri kontrolünde açık yüzey bulunursa bütün setin fiyatı için önce dosyayı düzeltin.
+
+Ortak arşive ilk ZIP’i yüklemeden önce siteyi v1.6.0’a güncelleyin. Önceki sürümler ZIP içeren ortak listeyi okuyamayabilir. Siteyi güncellemek için uygulama paketini açıp site dosyalarını yayınlayın. **taisoft-arsiv** dalındaki model dosyalarını koruyun.
 
 ### Ürün adı ve baskı önizlemesi
 
@@ -69,18 +81,18 @@
 
 - Dosyalar, görüntüleri ve fiyat listesi cihazdaki tarayıcının IndexedDB veritabanında saklanır. GitHub’da yayınlanan modeller ayrıca ortak arşivde görünür. Düzenli kullanım için aynı tarayıcı ve GitHub Pages adresini kullanın. Gizli pencere, tarayıcı verilerinin silinmesi, yerel HTML’ye uygulanan kısıtlamalar veya cihazda yer kalmaması kayıtları etkileyebilir.
 - **Ayarlar → Yedekle** teklifleri ve ayarları kapsar. Model dosyalarını ayrıca indirin ve kendi yedeğinizi koruyun.
-- Arşive eklemede uygulama dosya boyutu sınırı koymaz. Cihazın boş alanı, tarayıcının kotası ve dosya okuma kapasitesi geçerlidir. Bir arşiv kaydı yapılamazsa uygulama uyarır. Özgün dosya önce kaydedilir, önizleme ve geometri daha sonra işlenir. Önizleme oluşturulamazsa kaydedilmiş dosyayı indirebilir ve okumayı yeniden deneyebilirsiniz.
+- Arşive eklemede uygulama dosya boyutu sınırı koymaz. Cihazın boş alanı, tarayıcının kotası ve dosya okuma kapasitesi geçerlidir. Bir arşiv kaydı yapılamazsa uygulama uyarır. Tekil STL ve 3MF önce kaydedilir. ZIP için önce model dosyalarının okunabildiği doğrulanır. Önizleme oluşturulamazsa kaydedilmiş dosyayı indirebilir ve okumayı yeniden deneyebilirsiniz.
 - Dosya seçildiğinde ayrı bir yükleme yapılır. Aynı isimdeki eski modelin üzerine yazılmaz. Birden fazla modeli yüklerken tek tek işlenir. Durdur düğmesi kalan sırayı iptal eder.
 
 ### Kurulum ve deneme
 
-- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.5.0 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
+- **Hemen denemek için** tek dosyalık HTML’yi indirin, tarayıcıda açın ve sayfa altında v1.6.0 yazdığını kontrol edin. STL / 3MF → Örnek model yoluyla iki dişliyi birlikte görebilirsiniz. Model yükle ile kendi dosyanızı seçin.
 - **GitHub Pages kullanıyorsanız** mevcut projenizin köküne güncel paketin içeriğini yükleyin. Alt klasörleri ve `.github/workflows/filament.yml` dosyasını da güncelleyin. Yayın işlemi tamamlandıktan sonra yeni sürüme geçmek için sayfayı yenileyin. Eski sekme açıksa kaydedilmemiş hesabı kaydedip sekmeyi kapatın ve siteyi tekrar açın.
-- **Yerel kullanıyorsanız** ZIP’in tamamını çıkardığınızda `index.html` içinden STL ve 3MF açabilirsiniz. PDF ve ekran okuma dâhil yerel kullanım için tek dosyalık HTML sürümü tüm bileşenleri içerir.
+- **Yerel kullanıyorsanız** ZIP’in tamamını çıkardığınızda `index.html` içinden STL, 3MF ve ZIP açabilirsiniz. PDF ve ekran okuma dâhil yerel kullanım için tek dosyalık HTML sürümü tüm bileşenleri içerir.
 - Model okuyucusu ve örnek 3MF uygulamaya gömülüdür. Model yüklenirken başka bir dosya indirilmez. Tarayıcı arka planda çalışmaya izin vermediğinde aynı model okuyucusu açık sekmede çalışır. Bu durumda büyük dosyalar işlenirken sekme kısa süreyle yanıt vermeyebilir.
 - Dosya sağlayıcınız içeriği okuyamazsa dosyayı önce cihazın İndirilenler veya Dosyalar klasörüne kaydedin. Geçersiz dosya, eksik üçgen verisi veya açık kenar uyarısında modeli yeniden dışa aktarın. Başka dosya seç ile tekrar deneyebilirsiniz.
 
-## STL ve 3MF ile fiyat hesaplama
+## STL, 3MF ve ZIP ile fiyat hesaplama
 
 1. **Yeni hesap → STL / 3MF → Model yükle** ile dosyanızı açın. Bilgisayarda üstteki alana sürükleyip bırakabilirsiniz. **Örnek model** düğmesi, iki dişliden oluşan 3MF dosyasını açar.
 2. Görünümü değiştirmek için modeli sürükleyin. Yaklaştırma, uzaklaştırma ve sıfırlama düğmeleri görünümü değiştirir. Aynı işlevler için model alanına odaklanıp yön tuşlarını, +, − ve Home tuşlarını kullanabilirsiniz.
@@ -92,12 +104,12 @@
 
 ### Tahminin kapsamı
 
-- ASCII ve ikili STL ile ZIP tabanlı 3MF üçgen ağları okunur. Standart 3MF üretim listesi, ölçek, dönme, yansıma, tekrar eden parçalar ve arşiv içindeki model bağlantıları desteklenir. Tek işlemde bir dosya açılır. Birden çok bağımsız modeli topluca hesaplamak için aynı 3MF içinde ayrı üretim öğeleri olarak dışa aktarın.
+- ASCII ve ikili STL ile ZIP tabanlı 3MF üçgen ağları okunur. Standart 3MF üretim listesi, ölçek, dönme, yansıma, tekrar eden parçalar ve arşiv içindeki model bağlantıları desteklenir. Tek işlemde bir dosya açılır. Bağımsız modelleri tek ZIP içine koyabilir veya aynı 3MF içinde ayrı üretim öğeleri olarak dışa aktarabilirsiniz.
 - Kapalı üçgenlerin işaretli hacimleri toplanır. Modelin geometrik hacmi ile kullanılan plastik miktarı farklıdır. Tahminde eşdeğer yarıçap `3 × hacim / yüzey alanı` alınır. Duvar kalınlığı bu yarıçaptan düşülüp kalan oran küpüyle iç hacim tahmin edilir. Duvarların arası doluluk oranıyla hesaplanır. Destek payı bu miktara yüzde olarak eklenir. Nihai ağırlık, malzeme hacmi ile yoğunluğun çarpımıdır. Süre, tahmini ağırlığın saatte tüketilen grama bölünmesiyle bulunur.
 - Örnek olarak 10 × 10 × 10 mm kapalı bir küpün hacmi 1 cm³ olur. %100 doluluk, sıfır destek ve 1,24 g/cm³ yoğunluk seçildiğinde 1,24 g hesaplanır.
 - Açık kenarlar, tutarsız yüzey yönleri ve bozuk arşivler hesaplamayı engelleyebilir. Modeli onarıp tekrar dışa aktarın. Çok parçalı 3MF’de sağlam bir öğeyi ayrı seçebilirsiniz. Kesişen hacimler toplanır. Kendini kesen yüzeyler, çok ince ayrıntılar ve karmaşık iç boşluklar hataya yol açabilir.
-- Her hesapta tek bir filament profili kullanılır. 3MF içindeki renkler, malzeme atamaları, yazıcı profilleri, G-code ve dilimleyici ayarları otomatik uygulanmaz. Önizlemenin turuncu rengi yalnızca görünüm içindir. Modeli dilimledikten sonra gerçek gramaj ve süre ile doğrulayın.
-- Görüntüleme ve fiyatlandırma için modelin bellekte işlenebilmesi gerekir. 3MF açılırken sıkıştırılmış verinin genişlemesi, kopyalar dâhil geometri karmaşıklığı ve baskı listesi (en fazla 1.500 öğe) kontrol edilir. Düşük bellekli cihazlarda modeli sadeleştirin. Yalnızca G-code içeren arşivler, şifreli paketler ve dosya dışı bağlantılar desteklenmez.
+- Her hesapta tek bir filament profili kullanılır. 3MF içindeki renkler, malzeme atamaları, yazıcı profilleri, G-code ve dilimleyici ayarları otomatik uygulanmaz. Önizleme renkleri parçaları ayırt etmeye yarar. Modeli dilimledikten sonra gerçek gramaj ve süre ile doğrulayın.
+- Görüntüleme ve fiyatlandırma için modelin bellekte işlenebilmesi gerekir. 3MF veya ZIP açılırken sıkıştırılmış verinin genişlemesi, kopyalar dâhil geometri karmaşıklığı ve baskı listesi (en fazla 1.500 öğe) kontrol edilir. Düşük bellekli cihazlarda modeli sadeleştirin. Yalnızca G-code içeren arşivler, şifreli paketler ve dosya dışı bağlantılar desteklenmez.
 
 [3MF çekirdek biçim tanımı](https://github.com/3MFConsortium/spec_core/blob/master/3MF%20Core%20Specification.md)
 
@@ -221,7 +233,7 @@ python3 -m http.server 8080 --bind 127.0.0.1
 [Yerel test adresi](http://127.0.0.1:8080/)
 
 - `scripts/sources.json` takip edilen ürünleri içerir. `scripts/prices.py` ürün kimliğini, net ağırlığı, TL fiyatını ve stok durumunu doğrular. Tüm fiyat sorguları başarısız olursa mevcut dosyaları koruyarak işlemi durdurur. Mağaza sayfası değişirse kaynaklar yeniden kontrol edilmelidir.
-- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v150_release` klasörüne yazılır.
+- `scripts/build.py` çevrimdışı önbellek sürümünü yeniler. Yeni ZIP ve bağımsız HTML bir üst dizinde `TaiSoft_3D_v160_release` klasörüne yazılır.
 - `github.js` herkese açık model dizinini okur, dosyaları doğrular ve yetkili yayınları ayrı dala yazar.
 - `archive.js` model arşivini, önizlemeleri ve 3D fiyat listesi işlemlerini yönetir.
 - `scripts/model-loader.js` arka planda ve sekmede dosya okuma yollarını, `scripts/model-ui.js` model ekranını yönetir. Kaynakları düzenledikten sonra `scripts/build.py` çalıştırın. Oluşturulan `models.js` derlemede yeniden yazılır.

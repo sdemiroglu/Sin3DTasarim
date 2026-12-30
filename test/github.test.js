@@ -223,3 +223,21 @@ test('Önceki GitHub kataloğunda başlıksız ürünler okunabilir',async()=>{
   const gh=client(async url=>Response.json(url.startsWith(api)?{object:{sha:'a'.repeat(40)}}:{version:1,models:[row]}));
   const [m]=await gh.browse();assert.equal(m.title,'');assert.equal(m.cover,'');assert.equal(m.name,row.name);
 });
+
+test('ZIP tek ürün olarak paylaşılır, misafir özgün baytları alır, yönetici tüm seti siler',async()=>{
+  const s=fake(),gh=client(s.fetch),writer=await owner(gh);
+  const data=require('./zip-fixture.js').mixed(),bundle={files:2,count:3,formats:['STL','3MF'],extras:0};
+  const row={...model(gh,'Set.ZIP',data.length),bundle,title:'Motor takımı',cover:'print'};
+  await writer.upload(row,new Blob([data]),'data:image/png;base64,AQID');
+  const split=s.calls.length,guest=client(s.fetch),all=await guest.browse();
+  assert.equal(all.length,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(all[0].bundle)),bundle);
+  assert.equal(all[0].title,row.title);
+  const f=await guest.download(all[0]);
+  assert.equal(f.name,row.name);
+  assert.ok(data.equals(Buffer.from(await f.arrayBuffer())));
+  assert.ok(s.calls.slice(split).every(r=>!r.auth&&r.method==='GET'));
+  await writer.removeModel(all[0]);
+  assert.equal((await guest.browse()).length,0);
+  assert.ok(!s.paths().some(p=>p.includes(row.key)));
+});

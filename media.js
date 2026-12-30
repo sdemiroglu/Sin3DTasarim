@@ -16,7 +16,7 @@ function initMedia(){
     e.preventDefault();box.classList.remove('drag');
     const files=[...e.dataTransfer.files];
     if(files.length>1){
-      if(files.some(f=>/\.(stl|3mf)$/i.test(f.name.trim())))ModelArchive.importMany(files);
+      if(files.some(f=>/\.(stl|3mf|zip)$/i.test(f.name.trim())))ModelArchive.importMany(files);
       else notify('Tek hesap için bir fotoğraf bırakın.');
       return;
     }
@@ -40,7 +40,7 @@ function resizePhoto(src,w,h,longSide){
 }
 let pendingImage=0;
 async function handlePhoto(file){
-  if(/\.(stl|3mf)$/i.test(file.name)){
+  if(/\.(stl|3mf|zip)$/i.test(file.name)){
     pendingImage++;setMode('model');return loadModel(file);
   }
   const m=mode==='ocr'?'ocr':'photo',serial=++pendingImage;

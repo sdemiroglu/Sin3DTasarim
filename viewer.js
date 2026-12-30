@@ -2,6 +2,41 @@
 /* Çevrimdışı ortografik görüntüleyici. Derinlik tamponu, üst üste gelen yüzeyleri ayırır. */
 const MeshView=(()=>{
   const home=()=>({yaw:-.67,pitch:.66,zoom:1});
+  const palette=[[76,225,204],[173,166,252],[255,164,111],[255,142,153],[113,185,255],[230,202,105]];
+  // ZIP dosyalarındaki bağımsız parçalar aynı koordinatlarda olabilir. Yalnızca
+  // ekrandaki kopyaları kaydır. Ölçüm, fiyat ve özgün dosya aynı kalır.
+  function stage(solids,bounds,spread=true){
+    if(!spread||solids[0]?.group==null)return {solids,bounds};
+    const map=new Map();
+    for(const s of solids){
+      if(!map.has(s.group))map.set(s.group,[]);
+      map.get(s.group).push(s);
+    }
+    if(map.size<2)return {solids,bounds};
+    const cam=home(),ca=Math.cos(cam.yaw),sa=Math.sin(cam.yaw),ce=Math.cos(cam.pitch),se=Math.sin(cam.pitch);
+    const parts=Array.from(map.values(),ss=>{
+      const {lo,hi}=TSGeometry.bounds(ss);
+      const [x,y,z]=hi.map((v,i)=>v-lo[i]);
+      return {ss,lo,x,y,z,w:x*ca-y*sa,h:(y*ca-x*sa)*se+z*ce};
+    });
+    const n=parts.length,W=parts.reduce((sum,p)=>sum+p.w,0)/n,H=parts.reduce((sum,p)=>sum+p.h,0)/n;
+    const cols=Math.min(n,Math.max(1,Math.round(Math.sqrt(n*1.38*H/Math.max(W,1e-9)))));
+    const gap=.095*Math.max(W,H),out=[];
+    let top=0;
+    for(let i=0;i<n;i+=cols){
+      const row=parts.slice(i,i+cols),height=Math.max(...row.map(p=>p.h));
+      let left=-(row.reduce((sum,p)=>sum+p.w+gap,0)-gap)/2;
+      for(const p of row){
+        const u=left+p.w/2,v=(top-height/2-p.z*ce/2)/se;
+        const shift=[u*ca+v*sa-p.lo[0]-p.x/2,v*ca-u*sa-p.lo[1]-p.y/2,-p.lo[2]];
+        const move=a=>a.map((v,j)=>v+shift[j]);
+        for(const s of p.ss)out.push({...s,origin:move(s.origin),lo:move(s.lo),hi:move(s.hi)});
+        left+=p.w+gap;
+      }
+      top-=height+gap;
+    }
+    return {solids:out,bounds:TSGeometry.bounds(out)};
+  }
   function draw(canvas,solids,bounds,cam=home(),quick=false,print=false){
     const w=canvas.width,h=canvas.height,c=canvas.getContext('2d');
     const image=c.createImageData(w,h),pixels=image.data;
@@ -22,6 +57,7 @@ const MeshView=(()=>{
     const dx=(w-(right+left)*scale)/2,dy=(h+(top+bottom)*scale)/2;
     const projected=new Float64Array(9);
     for(const s of solids){
+      const tone=(s.group??s.tone??0)%palette.length,color=palette[tone];
       const p=s.tri,ox=s.origin[0]-center[0],oy=s.origin[1]-center[1],oz=s.origin[2]-center[2];
       for(let i=0;i<p.length;i+=9){
         for(let k=0;k<9;k+=3){
@@ -44,7 +80,8 @@ const MeshView=(()=>{
         const rim=(1-nz*inv)**3;
         const highlight=Math.max(0,(-.25*nx-.45*ny+.856*nz)*inv)**24;
         const lum=Math.max(0,lambert*.74+.22)+rim*.1;
-        const red=144+125*lum+42*highlight,green=52+104*lum+48*highlight,blue=15+46*lum+53*highlight;
+        const lit=.48+.56*lum,gloss=44*highlight;
+        const red=color[0]*lit+gloss,green=color[1]*lit+gloss,blue=color[2]*lit+gloss;
         const du=by/det,dv=-ay/det;
         for(let y=ymin;y<=ymax;y++){
           let u=(xmin-x0)*du-(y-y0)*bx/det,v=(xmin-x0)*dv+(y-y0)*ax/det;
@@ -54,6 +91,7 @@ const MeshView=(()=>{
             if(z<depth[t])continue;
             depth[t]=z;
             if(print){
+              pixels[t*4]=tone;
               normal[3*t]=Math.round(127*nx*inv);
               normal[3*t+1]=Math.round(127*ny*inv);
               normal[3*t+2]=Math.round(127*nz*inv);
@@ -107,9 +145,9 @@ const MeshView=(()=>{
       const shade=max(.29,1-occ*.06)*(.93+.07*min(1,height/38));
       const a=(.36+.64*light+rib+grain)*shade;
       const glint=(41*spec+39*bounce+12*(1-nz)**3)*shade;
-      const j=t*4;
-      pixels[j]=23+216*a+glint;pixels[j+1]=13+108*a**1.4+glint;
-      pixels[j+2]=12+37*a**1.6+glint;pixels[j+3]=255;
+      const j=t*4,color=palette[pixels[j]],lit=.12+.94*a;
+      pixels[j]=color[0]*lit+glint;pixels[j+1]=color[1]*lit+glint;
+      pixels[j+2]=color[2]*lit+glint;pixels[j+3]=255;
     }
     // Baskının tabana düşen gölgesini yumuşat.
     function blur(src,out,width,height,step,stride,r){
@@ -130,7 +168,8 @@ const MeshView=(()=>{
     }
   }
   function poster(solids,bounds,cam=home()){
-    const cv=newCanvas(1024,768);draw(cv,solids,bounds,cam,false,true);
+    const scene=stage(solids,bounds);
+    const cv=newCanvas(1024,768);draw(cv,scene.solids,scene.bounds,cam,false,true);
     const out=newCanvas(576,432),c=out.getContext('2d');
     c.imageSmoothingQuality='high';c.drawImage(cv,0,0,out.width,out.height);
     return out.toDataURL('image/png');
@@ -170,7 +209,7 @@ const MeshView=(()=>{
       redraw();
     };
     on('modelZoomIn',()=>zoom(1.2));on('modelZoomOut',()=>zoom(1/1.2));on('modelReset',reset);
-    return {update(ss,b){solids=ss;bounds=b;reset()},dispose(){if(frame)cancelAnimationFrame(frame)}};
+    return {update(ss,b,spread=true){({solids,bounds}=stage(ss,b,spread));reset()},dispose(){if(frame)cancelAnimationFrame(frame)}};
   }
-  return {draw,interactive,poster};
+  return {draw,interactive,poster,stage};
 })();
